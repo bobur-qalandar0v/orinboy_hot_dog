@@ -18,6 +18,27 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
     <style>
+      #couriers > * + * { margin-top: 20px; }
+      #cmapwrap { position: relative; z-index: 0; isolation: isolate; border-radius: 12px; overflow: hidden; }
+      #cmapwrap .leaflet-container { z-index: 0; }
+      .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
+      .cc { background: var(--card); border: 2px solid var(--ink); border-radius: 16px; padding: 16px; box-shadow: 4px 4px 0 var(--sh); display: flex; flex-direction: column; gap: 12px; }
+      .cc-h { display: flex; align-items: center; gap: 12px; }
+      .cc-av { width: 44px; height: 44px; border-radius: 50%; background: var(--ink); color: var(--card); display: grid; place-items: center; font-size: 22px; flex: none; }
+      .cc-t { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+      .cc-t b { font-size: 17px; }
+      .cc-t a { color: inherit; opacity: .75; text-decoration: none; font-size: 14px; }
+      .cc-car { font-size: 15px; }
+      .cc-login { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 12px; border: 2px dashed var(--ink); border-radius: 12px; }
+      .cc-login > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; word-break: break-all; }
+      .cc-login .muted, .cc-stats .muted { font-size: 12px; }
+      .cc-stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+      .cc-stats > div { display: flex; flex-direction: column; padding: 10px 12px; border-radius: 12px; background: rgba(255, 255, 255, .06); border: 2px solid var(--ink); }
+      .cc-stats b { font-size: 18px; }
+      .cc-money { display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+      .cc-money > div { display: flex; justify-content: space-between; gap: 8px; }
+      .cc-reg { font-size: 12px; }
+      .cc .act { margin-top: auto; }
       .chead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
       .chead h3 { margin: 0; }
       .chead button { font: inherit; font-weight: 700; font-size: 14px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--line, #3a1c0d); background: transparent; color: inherit; cursor: pointer; }
@@ -2141,15 +2162,20 @@
             '<tr><td colspan="4" class="muted">Tasdiqlangan dastavchik yo\'q.</td></tr>') +
           `</table></div><p class="muted">Joylashuv dastavchik sayti (/courier) ochiq va telefon ekrani yoqiq paytida yangilanadi.</p></div>`;
       }
+      function courierCard(c) {
+        const st = c.status === "approved" ? "s-done" : c.status === "pending" ? "s-new" : "s-cancelled";
+        return `<div class="cc"><div class="cc-h"><div class="cc-av">🛵</div><div class="cc-t"><b>${esc(c.name)}</b><a href="tel:${esc(c.phone)}">${esc(c.phone)}</a></div><span class="tag ${st}">${WST[c.status]}</span></div>` +
+          `<div class="cc-car">🚗 ${esc(c.car_model)} <b>${esc(c.car_number)}</b></div>` +
+          `<div class="cc-login"><div><span class="muted">Login</span><b>${esc(c.login)}</b></div><div><span class="muted">Parol</span><span>${cpwCell(c)}</span></div></div>` +
+          `<div class="cc-stats"><div><b>${c.delivered}</b><span class="muted">yetkazgan</span></div><div><b>${fmt(c.earned)}</b><span class="muted">umumiy summa</span></div></div>` +
+          `<div class="cc-money"><div><span>💵 Naqd olingan</span><b>${fmt(c.cash_total)}</b></div><div><span>💳 Click yetkazish haqi</span><b>${fmt(c.card_fees)}</b></div></div>` +
+          `<div class="muted cc-reg">Ro'yxatdan o'tgan: ${ago(c.created)}</div>` +
+          `<div class="act">${c.status !== "approved" ? `<button data-cst="${c.id}:approved">Tasdiqlash</button>` : `<button data-cst="${c.id}:blocked">Bloklash</button>`}<button data-cpw="${c.id}">Parolni o'zgartirish</button><button data-cdel="${c.id}">O'chirish</button></div></div>`;
+      }
       function couriersTab() {
         $("#couriers").innerHTML = liveCard() +
-          `<div class="card"><div class="tablewrap"><table><tr><th>Dastavchik</th><th>Telefon</th><th>Mashina</th><th>Login</th><th>Parol</th><th>Ro'yxatdan o'tgan</th><th>Yetkazgan</th><th>Umumiy summa</th><th>Holat</th><th></th></tr>` +
-          (C.map(
-            (c) =>
-              `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.phone)}</td><td>${esc(c.car_model)}<br><b>${esc(c.car_number)}</b></td><td>${esc(c.login)}</td><td>${cpwCell(c)}</td><td>${ago(c.created)}</td><td><b>${c.delivered}</b> ta</td><td><b>${fmt(c.earned)}</b><br><span class="muted">💵 Naqd: ${fmt(c.cash_total)}</span><br><span class="muted">💳 Click yetkazish haqi: <b>${fmt(c.card_fees)}</b></span></td><td><span class="tag ${c.status === "approved" ? "s-done" : c.status === "pending" ? "s-new" : "s-cancelled"}">${WST[c.status]}</span></td><td><div class="act">${c.status !== "approved" ? `<button data-cst="${c.id}:approved">Tasdiqlash</button>` : `<button data-cst="${c.id}:blocked">Bloklash</button>`}<button data-cpw="${c.id}">Parolni o'zgartirish</button><button data-cdel="${c.id}">O'chirish</button></div></td></tr>`,
-          ).join("") ||
-            '<tr><td colspan="10" class="muted">Dastavchik yo\'q.</td></tr>') +
-          `</table></div></div><p class="muted">Dastavchiklar shu manzil orqali kiradi: <b>${esc(location.origin)}/courier</b></p>`;
+          `<div class="cgrid">${C.map(courierCard).join("") || '<div class="card muted">Dastavchik yo\'q.</div>'}</div>` +
+          `<p class="muted">Dastavchiklar shu manzil orqali kiradi: <b>${esc(location.origin)}/courier</b></p>`;
         drawMap();
       }
       $("#couriers").onclick = async (e) => {
