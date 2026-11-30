@@ -21,6 +21,19 @@
       #couriers > * + * { margin-top: 20px; }
       #cmapwrap { position: relative; z-index: 0; isolation: isolate; border-radius: 12px; overflow: hidden; }
       #cmapwrap .leaflet-container { z-index: 0; }
+      .trgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 16px; margin-top: 16px; }
+      .tr { border: 2px solid var(--ink); border-radius: 14px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+      .tr-h { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px; }
+      .tr-h button { font: inherit; font-weight: 700; font-size: 13px; padding: 7px 10px; border-radius: 10px; border: 2px solid var(--ink); background: transparent; color: inherit; cursor: pointer; white-space: nowrap; }
+      .to { border: 2px dashed var(--ink); border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 5px; font-size: 14px; }
+      .to.fin { opacity: .7; }
+      .to-h { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .to-sum { margin-left: auto; }
+      .to a { color: inherit; }
+      .to-go { align-self: flex-start; font-weight: 700; margin-top: 2px; }
+      .tr-empty { padding: 6px 2px; }
+      .tr-fin summary { cursor: pointer; font-weight: 700; font-size: 14px; margin-bottom: 8px; }
+      .tr-fin .to { margin-top: 8px; }
       .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 18px; }
       .cc { background: var(--card); border: 2px solid var(--ink); border-radius: 16px; padding: 16px; box-shadow: 4px 4px 0 var(--sh); display: flex; flex-direction: column; gap: 12px; }
       .cc-h { display: flex; align-items: center; gap: 12px; }
@@ -2141,7 +2154,7 @@
         CMAP.invalidateSize();
         const pts = [], seen = new Set();
         C.filter((c) => c.lat != null && c.lng != null && c.status === "approved").forEach((c) => {
-          const a = locAge(c), txt = `<b>${esc(c.name)}</b><br>${esc(c.car_model)} ${esc(c.car_number)}<br>${locDot(a)} ${locText(a)}${activeOf(c) ? "<br>📦 " + esc(activeOf(c)) : ""}`;
+          const a = locAge(c), txt = `<b>${esc(c.name)}</b><br>${esc(c.car_model)} ${esc(c.car_number)}<br>${locDot(a)} ${locText(a)}${(c.orders || []).filter((o) => o.status !== "done" && o.status !== "completed").map((o) => `<br>📦 #${o.id} ${ST_UZ[o.status] || ""}: ${esc(o.address || o.zone || "")}`).join("")}`;
           seen.add(c.id);
           pts.push([c.lat, c.lng]);
           const icon = L.divIcon({
@@ -2155,12 +2168,27 @@
         Object.keys(CMARK).forEach((id) => { if (!seen.has(+id)) { CMAP.removeLayer(CMARK[id]); delete CMARK[id]; } });
         if (pts.length && !cfit) { cfit = true; CMAP.fitBounds(pts, { maxZoom: 15, padding: [30, 30] }); }
       }
+      const dirUrl = (c, o) => `https://www.google.com/maps/dir/?api=1${c.lat != null ? `&origin=${c.lat},${c.lng}` : ""}&destination=${encodeURIComponent([o.address, o.zone].filter(Boolean).join(", ") + ", Toshkent")}`;
+      const ordPay = (o) => (o.pay === "card" ? (o.delivery_cash ? "💳 Karta + 💵 yetkazish naqd" : "💳 Karta") : "💵 Naqd");
+      function trackOrder(c, o) {
+        const live = o.status !== "done" && o.status !== "completed";
+        return `<div class="to${live ? "" : " fin"}"><div class="to-h"><b>#${o.id}</b><span class="tag ${o.status === "delivering" ? "s-cooking" : live ? "s-new" : "s-done"}">${ST_UZ[o.status] || "yetkazildi"}</span><span class="muted">${esc(String(o.created || "").slice(11, 16))}</span><b class="to-sum">${fmt(o.total)}</b></div>` +
+          `<div class="to-b">👤 ${esc(o.customer || "—")} ${o.phone ? `· <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a>` : ""}</div>` +
+          `<div class="to-b">📍 ${esc(o.address || o.zone || "—")}${o.zone && o.address !== o.zone ? ` <span class="muted">(${esc(o.zone)})</span>` : ""}</div>` +
+          (live ? `<div class="to-b muted">🌭 ${esc(o.items)}</div><div class="to-b">${ordPay(o)}${o.comment ? ` · 💬 ${esc(o.comment)}` : ""}</div><a class="to-go" target="_blank" rel="noopener" href="${dirUrl(c, o)}">🧭 Yo'nalishni ko'rish</a>` : "") +
+          `</div>`;
+      }
+      function trackCard(c) {
+        const a = locAge(c), os = c.orders || [], act = os.filter((o) => o.status !== "done" && o.status !== "completed"), fin = os.filter((o) => o.status === "done" || o.status === "completed");
+        return `<div class="tr"><div class="tr-h"><div><b>${locDot(a)} ${esc(c.name)}</b><div class="muted">${esc(c.car_model)} ${esc(c.car_number)} · ${locText(a)}</div></div>${c.lat != null ? `<button data-cfly="${c.id}">🎯 Xaritada ko'rish</button>` : ""}</div>` +
+          (act.length ? act.map((o) => trackOrder(c, o)).join("") : '<div class="muted tr-empty">Hozir buyurtmasi yo\'q (bo\'sh).</div>') +
+          (fin.length ? `<details class="tr-fin"><summary>Bugun yetkazgan: ${fin.length} ta</summary>${fin.map((o) => trackOrder(c, o)).join("")}</details>` : "") + `</div>`;
+      }
       function liveCard() {
         const L2 = C.filter((c) => c.status === "approved");
-        return `<div class="card"><h3 style="margin:0 0 8px">📍 Dastavchiklar hozir qayerda</h3><div id="cmapwrap"></div><div class="tablewrap" style="margin-top:10px"><table><tr><th>Dastavchik</th><th>Joylashuv</th><th>Hozirgi buyurtmalari</th><th></th></tr>` +
-          (L2.map((c) => { const a = locAge(c); return `<tr><td><b>${esc(c.name)}</b><br><span class="muted">${esc(c.phone)}</span></td><td>${locDot(a)} ${locText(a)}</td><td>${activeOf(c) ? esc(activeOf(c)) : '<span class="muted">bo\'sh</span>'}</td><td>${c.lat != null ? `<a href="https://www.google.com/maps?q=${c.lat},${c.lng}" target="_blank" rel="noopener">Xaritada</a>` : ""}</td></tr>`; }).join("") ||
-            '<tr><td colspan="4" class="muted">Tasdiqlangan dastavchik yo\'q.</td></tr>') +
-          `</table></div><p class="muted">Joylashuv dastavchik sayti (/courier) ochiq va telefon ekrani yoqiq paytida yangilanadi.</p></div>`;
+        return `<div class="card"><h3 style="margin:0 0 8px">📍 Dastavchiklar hozir qayerda</h3><div id="cmapwrap"></div>` +
+          `<div class="trgrid">${L2.map(trackCard).join("") || '<div class="muted">Tasdiqlangan dastavchik yo\'q.</div>'}</div>` +
+          `<p class="muted">Joylashuv dastavchik sayti (/courier) ochiq va telefon ekrani yoqiq paytida yangilanadi. Mijoz manzili xaritada nuqta bo'lib chiqmaydi (manzil matn ko'rinishida), «Yo'nalishni ko'rish» Google Xaritani ochadi.</p></div>`;
       }
       function courierCard(c) {
         const st = c.status === "approved" ? "s-done" : c.status === "pending" ? "s-new" : "s-cancelled";
@@ -2182,6 +2210,15 @@
         const t = e.target.closest("button");
         if (!t) return;
         try {
+          if (t.dataset.cfly) {
+            const c = C.find((x) => x.id === +t.dataset.cfly);
+            if (c && CMAP && c.lat != null) {
+              $("#cmapwrap").scrollIntoView({ behavior: "smooth", block: "center" });
+              CMAP.setView([c.lat, c.lng], 16);
+              CMARK[c.id] && CMARK[c.id].openPopup();
+            }
+            return;
+          }
           if (t.dataset.ceye) {
             const id = +t.dataset.ceye;
             cpwShown.has(id) ? cpwShown.delete(id) : cpwShown.add(id);

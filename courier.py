@@ -270,8 +270,25 @@ def add_routes(app, db, now, change_status, guard):
         return web.json_response({"ok": True})
 
     # ------------------------- admin tomoni -------------------------
+    def courier_orders(cid):
+        """Dastavchikning faol buyurtmalari va bugun yetkazganlari (admin kuzatuvi uchun)."""
+        out = []
+        for r in rows(SELECT + "WHERE o.courier_id=? AND (o.status IN ('new','cooking','delivering') "
+                      "OR (o.status IN ('done','completed') AND DATE(COALESCE(o.done_at, o.created)) = DATE('now','+5 hours'))) "
+                      "ORDER BY o.id DESC LIMIT 20", (cid,)):
+            try:
+                items = json.loads(r["items"] or "[]")
+            except Exception:
+                items = []
+            out.append({"id": r["id"], "status": r["status"], "created": r["created"], "address": r["address"],
+                        "zone": r["zone"], "customer": r["customer"], "phone": r["phone"], "total": r["total"],
+                        "pay": r["pay"], "delivery_cash": r["delivery_cash"], "delivery": r["delivery"],
+                        "comment": r["comment"], "pay_note": r["pay_note"],
+                        "items": ", ".join(f"{i.get('name', '')} ×{i.get('qty', 1)}" for i in items)})
+        return out
+
     async def a_couriers(request):
-        return web.json_response(rows(
+        data = rows(
             "SELECT c.id, c.name, c.phone, c.login, c.pw_plain AS password, c.car_number, c.car_model, c.status, "
             "c.created, c.lat, c.lng, c.acc, c.loc_at, "
             "(SELECT group_concat(o.id || ':' || o.status) FROM orders o WHERE o.courier_id = c.id "
@@ -284,7 +301,10 @@ def add_routes(app, db, now, change_status, guard):
             "AND o.status IN ('done','completed')) AS card_fees, "
             "(SELECT COALESCE(SUM(CASE WHEN COALESCE(o.pay, '') != 'card' THEN o.total ELSE COALESCE(o.delivery, 0) END), 0) "
             "FROM orders o WHERE o.courier_id = c.id AND (COALESCE(o.pay, '') != 'card' OR COALESCE(o.delivery_cash, 0) = 1) "
-            "AND o.status IN ('done','completed')) AS cash_total FROM couriers c ORDER BY c.id DESC"))
+            "AND o.status IN ('done','completed')) AS cash_total FROM couriers c ORDER BY c.id DESC")
+        for c in data:
+            c["orders"] = courier_orders(c["id"])
+        return web.json_response(data)
 
     async def a_status(request):
         guard(request)
