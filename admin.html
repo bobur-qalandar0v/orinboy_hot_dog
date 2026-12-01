@@ -18,6 +18,9 @@
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
     <style>
+      .asearch { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
+      .asearch input { flex: 1; min-width: 220px; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--ink); background: var(--card); color: inherit; outline: none; }
+      .asearch input:focus { box-shadow: 0 0 0 3px var(--sh); }
       #couriers > * + * { margin-top: 20px; }
       #cmapwrap { position: relative; z-index: 0; isolation: isolate; border-radius: 12px; overflow: hidden; }
       #cmapwrap .leaflet-container { z-index: 0; }
@@ -1331,7 +1334,8 @@
       }
 
       // Barcha buyurtmalar: bot (yetkazish) va zal (stol, saboy) birga, vaqt bo'yicha ketma-ket
-      let allF = "all",
+      let allQ = "",
+        allF = "all",
         allRowsCache = [],
         allVisible = new Set();
       function allOrders() {
@@ -1380,17 +1384,45 @@
           ["take", "🥡 Saboy", (r) => r.src === "take"],
         ];
         const cur = F.find((f) => f[0] === allF) || F[0];
-        const L = rowsAll.filter(cur[2]).slice(-200); // eng eskisi birinchi, oxirgi 200 tasi
+        // Qidiruv: har bir so'z buyurtmaning biror joyida bo'lishi kerak (raqam, ism, telefon, manzil, taom, ofitsant, dastavchik...)
+        const words = allQ.toLowerCase().split(/\s+/).filter(Boolean);
+        const digits = (x) => String(x || "").replace(/\D/g, "");
+        const hay = (r) => {
+          const o = r.raw || {};
+          const text = [r.label, ...r.who, r.sub, r.status, o.id, o.number, o.name, o.phone, o.customer, o.waiter, o.courier, o.address, o.zone, o.zal, o.comment, o.pay_note, r.total,
+            ...(Array.isArray(r.items) ? r.items.map((i) => i.name) : [])].join(" ").toLowerCase();
+          return { text, num: digits(text) };
+        };
+        const base = words.length
+          ? rowsAll.filter((r) => {
+              const h = hay(r);
+              const o = r.raw || {};
+              return words.every((w) =>
+                /^#\d+$/.test(w) // «#12» — aynan shu raqamli buyurtma
+                  ? String(o.id) === w.slice(1) || String(o.number) === w.slice(1)
+                  : h.text.includes(w) || (digits(w).length >= 3 && h.num.includes(digits(w))),
+              );
+            })
+          : rowsAll;
+        const L = base.filter(cur[2]).slice(-200); // eng eskisi birinchi, oxirgi 200 tasi
+        const hadFocus = document.activeElement && document.activeElement.id === "aq",
+          caret = hadFocus ? document.activeElement.selectionStart : 0;
         allRowsCache = rowsAll;
         allVisible = new Set(L.map((r) => r.key));
         const todo = L.filter((r) => !r.printed && !r.skip).length;
         $("#all").innerHTML =
+          `<div class="asearch"><input id="aq" type="search" placeholder="🔍 Qidirish: raqam, ism, telefon, manzil, taom, ofitsant…" value="${esc(allQ)}" autocomplete="off" />${allQ ? `<span class="muted">Topildi: ${L.length} ta</span>` : ""}</div>` +
           `<div class="act" style="margin-bottom:10px"><button data-aprintall ${todo ? "" : "disabled"}>🖨 Chiqarilmagan cheklarni birin-ketin chop etish (${todo})</button></div>` +
-          `<div class="chips">${F.map(([k, l, fn]) => `<button data-af="${k}" class="${allF === k ? "on" : ""}">${l} (${rowsAll.filter(fn).length})</button>`).join("")}</div>` +
+          `<div class="chips">${F.map(([k, l, fn]) => `<button data-af="${k}" class="${allF === k ? "on" : ""}">${l} (${base.filter(fn).length})</button>`).join("")}</div>` +
           (L.map(
             (r, i) =>
               `<div class="card order"><div class="oh"><b>${i + 1}. ${esc(r.label)}</b><span class="tag ${r.cls}">${esc(r.status)}</span><span class="tag">${r.sub}</span><span class="tag ${r.printed ? "" : "s-cooking"}">${r.printed ? "🖨 Chiqarilgan" : "Chek chiqarilmagan"}</span><span class="muted">${esc(String(r.created).slice(5, 16))} · ${ago(r.created)}</span><b style="margin-left:auto">${fmt(r.total)}</b></div>${r.who.map((w) => `<div class="muted">${esc(w)}</div>`).join("")}<ul class="oi">${r.items.map((it) => `<li>${esc(it.name)} × ${it.qty} <span class="muted">— ${fmt(it.price * it.qty)}</span></li>`).join("")}</ul><div class="act"><button data-ap="${r.key}">🖨 Chek</button></div></div>`,
-          ).join("") || '<p class="muted">Buyurtma yo\'q.</p>');
+          ).join("") || `<p class="muted">${allQ ? "Hech narsa topilmadi." : "Buyurtma yo'q."}</p>`);
+        if (hadFocus) {
+          const q = $("#aq");
+          q.focus();
+          q.setSelectionRange(caret, caret);
+        }
       }
       const markPrinted = (r) =>
         post(
@@ -1400,6 +1432,11 @@
           "POST",
         );
       let printingAll = false;
+      $("#all").addEventListener("input", (e) => {
+        if (e.target.id !== "aq") return;
+        allQ = e.target.value;
+        allOrders();
+      });
       $("#all").onclick = async (e) => {
         const f = e.target.closest("[data-af]");
         if (f) {
