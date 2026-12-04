@@ -8,7 +8,7 @@
     />
     <title>O'rinboy Dastavka</title>
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -416,7 +416,81 @@
         transform: translate(-50%, 0);
       }
     button[aria-busy="true"]{opacity:.75;cursor:wait}
-</style>
+
+/* ===== Zamonaviy toza dizayn (faqat ko'rinish; funksiyalar o'zgarmagan) ===== */
+:root {
+  --bg: #f5f6f8; --card: #ffffff; --ink: #14161a; --mute: #6b7280; --line: #e6e8ec; --sh: rgba(16, 24, 40, .10);
+  --red: #dc2626; --red-d: #b91c1c; --mustard: #dc2626; --green: #16a34a; --blue: #2563eb; --soft: #f1f2f5; --ring: rgba(220, 38, 38, .22);
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 2px 8px rgba(16, 24, 40, .05);
+  --shadow-lg: 0 10px 30px rgba(16, 24, 40, .16);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1013; --card: #171a20; --ink: #eceef2; --mute: #98a0ad; --line: #262b34; --sh: rgba(0, 0, 0, .5);
+    --red: #ef4444; --red-d: #dc2626; --mustard: #ef4444; --green: #22c55e; --blue: #3b82f6; --soft: #1e222a; --ring: rgba(239, 68, 68, .3);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-lg: 0 12px 32px rgba(0, 0, 0, .6);
+  }
+}
+body { font: 400 15.5px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; padding-bottom: 60px; }
+b, strong { font-weight: 600; }
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
+.logo { width: 92px; height: 92px; object-fit: cover; border: 1px solid var(--line); border-radius: 50%; padding: 0; box-shadow: var(--shadow); }
+.card { border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+label { font-weight: 600; font-size: 13.5px; color: var(--mute); margin: 14px 0 6px; }
+input { border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; font-size: 16px; box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s; }
+input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 4px var(--ring); }
+input:focus-visible, button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+
+/* Tugmalar */
+.btn { background: var(--red); color: #fff; border: 0; border-radius: 14px; font-weight: 600; font-size: 16.5px; padding: 15px; box-shadow: 0 2px 8px rgba(220, 38, 38, .32); transition: transform .1s, background .15s; }
+.btn:active { transform: scale(.98); box-shadow: none; background: var(--red-d); }
+.btn.green { background: var(--green); box-shadow: 0 2px 8px rgba(22, 163, 74, .32); }
+.btn.green:active { background: #15803d; }
+.btn.blue { background: var(--blue); box-shadow: 0 2px 8px rgba(37, 99, 235, .32); }
+.btn.blue:active { background: #1d4ed8; }
+.tabs { background: var(--soft); border-radius: 14px; padding: 4px; gap: 2px; overflow: hidden; }
+.tabs button { border: 0; background: transparent; color: var(--mute); border-radius: 11px; font-weight: 500; padding: 10px 2px; font-size: 13.5px; flex: 1 1 auto; min-width: 0; white-space: nowrap; }
+.tabs button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+.msg { font-weight: 600; font-size: 14px; }
+.geohint { color: var(--mute); }
+.geobar { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; border-radius: 12px; font-weight: 500; }
+@media (prefers-color-scheme: dark) { .geobar { background: #2a1214; color: #fca5a5; border-color: #5a1d20; } }
+
+/* Yuqori panel */
+.top { background: color-mix(in srgb, var(--card) 90%, transparent); backdrop-filter: saturate(1.4) blur(10px); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 10px 12px 10px 16px; }
+.top div b { font-weight: 650; font-size: 16.5px; }
+.top small { color: var(--mute); opacity: 1; font-weight: 500; }
+.top button { background: var(--soft); border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 500; }
+.top button:active { background: var(--line); }
+
+/* Bo'limlar */
+.chips { background: var(--soft); border-radius: 14px; padding: 4px; gap: 2px; overflow: hidden; margin: 6px 0 14px; }
+.chips button { border: 0; background: transparent; color: var(--mute); border-radius: 11px; padding: 9px 2px; font-size: 13.5px; flex: 1 1 auto; min-width: 0; white-space: nowrap; font-weight: 500; transition: all .15s; }
+.chips button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+.hh { font-size: 15px; font-weight: 650; color: var(--mute); text-transform: uppercase; letter-spacing: .05em; font-size: 12.5px; }
+
+/* Buyurtma kartasi */
+.ord { margin-bottom: 12px; }
+.num { background: var(--red); border: 0; width: 40px; height: 40px; font-size: 19px; font-weight: 700; box-shadow: 0 2px 8px rgba(220, 38, 38, .32); }
+.oh .t b { font-weight: 650; font-size: 16.5px; }
+.sum { font-weight: 700; }
+.tag { border: 0; font-weight: 600; font-size: 12px; padding: 2px 10px; background: var(--soft); color: var(--mute); }
+.s-new { background: #fef3c7; color: #92400e; } .s-cooking { background: #ffedd5; color: #9a3412; }
+.s-delivering { background: #dbeafe; color: #1e40af; } .s-done { background: #dcfce7; color: #166534; } .s-completed { background: #ede9fe; color: #5b21b6; }
+@media (prefers-color-scheme: dark) {
+  .s-new { background: #3a2c08; color: #fcd34d; } .s-cooking { background: #3b2312; color: #fdba74; }
+  .s-delivering { background: #14263f; color: #93c5fd; } .s-done { background: #12301f; color: #86efac; } .s-completed { background: #2a2147; color: #c4b5fd; }
+}
+.info a { color: var(--blue); font-weight: 600; }
+.pay { border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font-weight: 500; padding: 10px 12px; }
+ul { color: var(--ink); }
+.taken { font-weight: 500; }
+.kv { border-bottom: 1px solid var(--line); }
+.paysub { border-top: 1px solid var(--line); }
+.day summary { font-weight: 600; }
+.empty { padding: 40px 0; }
+#toast { border-radius: 12px; font-weight: 500; box-shadow: var(--shadow-lg); }
+    </style>
   </head>
   <body>
     <main>
