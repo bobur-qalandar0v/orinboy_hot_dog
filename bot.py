@@ -497,6 +497,8 @@ if db.execute("PRAGMA user_version").fetchone()[0] < 1:
         # Render serveri UTC vaqtida ishlagan: eski yozuvlarni Toshkent vaqtiga (+5 soat) o'tkazamiz
         db.execute("UPDATE orders SET created = strftime('%Y-%m-%d %H:%M:%S', created, '+5 hours')")
     db.execute("PRAGMA user_version = 1")
+import pay
+pay.init(db)
 admin.init_settings(db)
 admin.init_menu(db)
 admin.init_zones(db)
@@ -1012,7 +1014,14 @@ async def on_receipt(message: Message):
         [InlineKeyboardButton(text="⚠️ Kam to'langan", callback_data=f"pay:less:{uid}"),
          InlineKeyboardButton(text="❌ Noto'g'ri chek", callback_data=f"pay:bad:{uid}")],
     ])
-    await message.copy_to(ADMIN_CHAT_ID, caption=caption, reply_markup=kb)
+    if message.photo:
+        file_id, mime = message.photo[-1].file_id, "image/jpeg"
+    else:
+        file_id, mime = message.document.file_id, message.document.mime_type or "application/octet-stream"
+    last = db.execute("SELECT MAX(id) FROM orders WHERE uid=? AND pay='card' AND status != 'cancelled'", (uid,)).fetchone()
+    rid = pay.add_receipt(db, uid, last[0] if last else None, file_id, mime, note)
+    sent = await message.copy_to(ADMIN_CHAT_ID, caption=caption, reply_markup=kb)
+    pay.set_admin_message(db, rid, sent.message_id, caption)
     await message.answer("Chek qabul qilindi, rahmat! Operator to'lovni tekshirib, tasdiqlaydi.")
 
 
@@ -1032,16 +1041,10 @@ async def on_pay_decision(callback: CallbackQuery):
         return
     _, action, uid = callback.data.split(":")
     uid = int(uid)
-    to_user, status = REPLIES[action]
-    try:
-        await bot.send_message(uid, to_user)
-    except Exception:
-        await callback.answer("Mijozga xabar yuborib bo'lmadi (u botni bloklagan bo'lishi mumkin).",
-                              show_alert=True)
+    ok, status = await pay.decide(db, bot, ADMIN_CHAT_ID, uid, action, skip_msg_id=callback.message.message_id)
+    if not ok:
+        await callback.answer(status, show_alert=True)
         return
-    if action == "ok":
-        db.execute("DELETE FROM pending WHERE uid=?", (uid,))
-        db.commit()
     await callback.message.edit_caption(caption=f"{callback.message.caption}\n\n{status}", reply_markup=None)
     await callback.answer("Mijozga xabar yuborildi")
 

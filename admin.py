@@ -19,6 +19,7 @@ from datetime import datetime, timedelta, timezone
 
 from aiogram.types import InlineKeyboardButton, InlineKeyboardMarkup
 import courier
+import pay
 import zal
 from aiohttp import web
 
@@ -265,6 +266,8 @@ async def notify_queue(db, bot):
 
 
 def make_app(db, bot, password, kb_for):
+    pay.init(db)
+    ADMIN_CHAT_ID = int(os.environ.get("ADMIN_CHAT_ID") or 0)
     tasks = set()
     admin_fails = {}
     SESSION = 7 * 24 * 3600
@@ -380,10 +383,42 @@ def make_app(db, bot, password, kb_for):
             "FROM users u LEFT JOIN orders o ON o.uid = u.id AND o.status != 'cancelled' "
             "GROUP BY u.id ORDER BY orders DESC, spent DESC"))
 
+    async def receipt_file(request):
+        """Mijoz yuborgan chek faylini Telegramdan olib admin panelga beradi."""
+        guard(request)
+        r = db.execute("SELECT file_id, mime FROM receipts WHERE id=?", (int(request.match_info["id"]),)).fetchone()
+        if not r:
+            raise web.HTTPNotFound()
+        try:
+            f = await bot.get_file(r[0])
+            buf = await bot.download_file(f.file_path)
+        except Exception:
+            raise web.HTTPNotFound()
+        data = buf.read() if hasattr(buf, "read") else bytes(buf)
+        return web.Response(body=data, content_type=r[1] or "application/octet-stream",
+                            headers={"Cache-Control": "private, max-age=3600"})
+
+    async def receipt_decide(request):
+        """Admin paneldan to'lovni tasdiqlash / kam to'langan / noto'g'ri chek (botdagi tugmalar bilan bir xil)."""
+        guard(request)
+        d = await request.json()
+        try:
+            uid = int(d.get("uid"))
+        except (TypeError, ValueError):
+            return web.json_response({"error": "uid noto'g'ri"}, status=400)
+        ok, msg = await pay.decide(db, bot, ADMIN_CHAT_ID, uid, str(d.get("action", "")))
+        return web.json_response({"ok": ok, "message": msg}, status=200 if ok else 400)
+
     async def orders(request):
         data = rows(
             "SELECT o.id, o.created, o.items, o.total, o.pay, o.address, o.comment, o.status, o.rating, o.zone, o.delivery, "
-            "COALESCE(o.printed, 0) AS printed, COALESCE(o.delivery_cash, 0) AS delivery_cash, o.pay_note, " + PICKUP_SQL + " AS pickup, u.name, u.phone, c.name AS courier, c.phone AS courier_phone, "
+            "o.uid, COALESCE(o.printed, 0) AS printed, COALESCE(o.delivery_cash, 0) AS delivery_cash, o.pay_note, "
+            "(SELECT COUNT(*) FROM receipts r WHERE r.order_id = o.id) AS receipt_n, "
+            "(SELECT r.id FROM receipts r WHERE r.order_id = o.id ORDER BY r.id DESC LIMIT 1) AS receipt_id, "
+            "(SELECT r.status FROM receipts r WHERE r.order_id = o.id ORDER BY r.id DESC LIMIT 1) AS receipt_status, "
+            "(SELECT r.mime FROM receipts r WHERE r.order_id = o.id ORDER BY r.id DESC LIMIT 1) AS receipt_mime, "
+            "(SELECT p.total FROM pending p WHERE p.uid = o.uid AND o.pay = 'card' "
+            "AND o.id = (SELECT MAX(id) FROM orders WHERE uid = o.uid AND pay = 'card' AND status != 'cancelled')) AS pending_total, " + PICKUP_SQL + " AS pickup, u.name, u.phone, c.name AS courier, c.phone AS courier_phone, "
             "TRIM(COALESCE(c.car_model,'') || ' ' || COALESCE(c.car_number,'')) AS car "
             "FROM orders o LEFT JOIN users u ON u.id = o.uid LEFT JOIN couriers c ON c.id = o.courier_id "
             "ORDER BY o.id DESC LIMIT 200")
@@ -664,6 +699,8 @@ def make_app(db, bot, password, kb_for):
         web.get("/api/stats", stats),
         web.get("/api/users", users),
         web.get("/api/orders", orders),
+        web.get("/api/receipt/{id}/file", receipt_file),
+        web.post("/api/receipt/decide", receipt_decide),
         web.post("/api/orders/{id}/status", set_status),
         web.post("/api/orders/{id}/printed", order_printed),
         web.get("/api/menu", menu_list),
