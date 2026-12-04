@@ -8,7 +8,7 @@
     />
     <title>O'rinboy Zal</title>
     <link
-      href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:wght@500;700;800&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap"
       rel="stylesheet"
     />
     <style>
@@ -616,7 +616,105 @@
         transform: translate(-50%, 0);
       }
     button[aria-busy="true"]{opacity:.75;cursor:wait}
-</style>
+
+/* ===== Zamonaviy toza dizayn (faqat ko'rinish; funksiyalar o'zgarmagan) ===== */
+:root {
+  --bg: #f5f6f8; --card: #ffffff; --ink: #14161a; --mute: #6b7280; --line: #e6e8ec; --sh: rgba(16, 24, 40, .10);
+  --red: #dc2626; --red-d: #b91c1c; --mustard: #dc2626; --green: #16a34a; --soft: #f1f2f5; --ring: rgba(220, 38, 38, .22);
+  --shadow: 0 1px 2px rgba(16, 24, 40, .05), 0 2px 8px rgba(16, 24, 40, .05);
+  --shadow-lg: 0 10px 30px rgba(16, 24, 40, .16);
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0e1013; --card: #171a20; --ink: #eceef2; --mute: #98a0ad; --line: #262b34; --sh: rgba(0, 0, 0, .5);
+    --red: #ef4444; --red-d: #dc2626; --mustard: #ef4444; --green: #22c55e; --soft: #1e222a; --ring: rgba(239, 68, 68, .3);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-lg: 0 12px 32px rgba(0, 0, 0, .6);
+  }
+}
+body { font: 400 15.5px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; padding-bottom: 120px; }
+b, strong { font-weight: 600; }
+h1 { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
+.logo { width: 96px; height: 96px; object-fit: cover; border: 1px solid var(--line); border-radius: 50%; padding: 0; box-shadow: var(--shadow); }
+.card { border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); }
+label { font-weight: 600; font-size: 13.5px; color: var(--mute); margin: 14px 0 6px; }
+input, textarea { border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; font-size: 16px; box-shadow: var(--shadow); transition: border-color .15s, box-shadow .15s; }
+input:focus, textarea:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 4px var(--ring); }
+input:focus-visible, textarea:focus-visible, button:focus-visible { outline: 3px solid var(--ring); outline-offset: 2px; }
+
+/* Tugmalar */
+.btn { background: var(--red); color: #fff; border: 0; border-radius: 14px; font-weight: 600; font-size: 16.5px; padding: 15px; box-shadow: 0 2px 8px rgba(220, 38, 38, .32); transition: transform .1s, background .15s; }
+.btn:active { transform: scale(.98); box-shadow: none; background: var(--red-d); }
+.btn.red { background: var(--red); color: #fff; }
+.btn.ghost { background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: var(--shadow); }
+.btn.ghost:active { background: var(--soft); }
+.tabs { background: var(--soft); border-radius: 14px; padding: 4px; gap: 4px; }
+.tabs button { border: 0; background: transparent; color: var(--mute); border-radius: 11px; font-weight: 500; padding: 10px; }
+.tabs button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+.sw { background: var(--soft); border-radius: 14px; padding: 4px; gap: 4px; }
+.sw button { border: 0; background: transparent; color: var(--mute); border-radius: 11px; font-weight: 500; }
+.sw button.on { background: var(--card); color: var(--ink); box-shadow: var(--shadow); font-weight: 600; }
+.msg { font-weight: 600; font-size: 14px; }
+
+/* Yuqori panel */
+.top { background: color-mix(in srgb, var(--card) 90%, transparent); backdrop-filter: saturate(1.4) blur(10px); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 10px 12px 10px 16px; }
+.top b { font-weight: 650; font-size: 17px; }
+.top button { background: var(--soft); border: 0; border-radius: 10px; padding: 8px 14px; font-weight: 500; }
+.top button:active { background: var(--line); }
+h2.zal, h2.cat { font-size: 19px; font-weight: 700; letter-spacing: -.02em; color: var(--ink); margin: 22px 2px 10px; display: flex; align-items: center; gap: 10px; }
+h2.zal::after, h2.cat::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+h4.rnd { color: var(--mute); font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: .05em; }
+
+/* Stollar */
+.grid { gap: 10px; }
+.tb { border: 1px solid var(--line); border-radius: 18px; box-shadow: var(--shadow); gap: 3px; transition: transform .1s; }
+.tb:active { transform: scale(.96); }
+.tb .n { font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+.tb small { font-weight: 500; font-size: 12px; color: var(--mute); }
+.tb.free { border-color: color-mix(in srgb, var(--green) 45%, var(--line)); background: color-mix(in srgb, var(--green) 6%, var(--card)); }
+.tb.free small { color: var(--green); font-weight: 600; }
+.tb.part { background: color-mix(in srgb, #f59e0b 10%, var(--card)); border-color: color-mix(in srgb, #f59e0b 50%, var(--line)); }
+.tb.part small { color: #b45309; font-weight: 600; }
+.tb.busy { background: color-mix(in srgb, var(--red) 8%, var(--card)); border-color: color-mix(in srgb, var(--red) 45%, var(--line)); }
+.tb.busy small { color: var(--red); font-weight: 600; }
+.kv { border-bottom: 1px solid var(--line); }
+.row2 { border-bottom: 1px solid var(--line); }
+.legend { font-size: 13.5px; }
+
+/* Menyu */
+.chips { background: color-mix(in srgb, var(--bg) 92%, transparent); backdrop-filter: blur(8px); padding: 8px 2px; }
+.chips button { border: 1px solid var(--line); background: var(--card); color: var(--mute); font-weight: 500; padding: 7px 15px; box-shadow: var(--shadow); transition: all .15s; }
+.chips button.on { background: var(--red); color: #fff; border-color: var(--red); font-weight: 600; }
+.mg { gap: 10px; }
+.it { border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); transition: border-color .2s, box-shadow .2s; }
+.it.on { border-color: var(--red); box-shadow: 0 0 0 3px var(--ring); }
+.it .ph { background: var(--soft); }
+.it b { font-weight: 600; font-size: 14.5px; letter-spacing: -.01em; }
+.pr { font-weight: 700; font-size: 14px; color: var(--red); }
+.st button { border: 1px solid var(--line); background: var(--soft); width: 32px; height: 32px; font-weight: 500; transition: transform .1s; }
+.st button:active { transform: scale(.9); }
+.st .plus { background: var(--red); color: #fff; border-color: transparent; box-shadow: 0 2px 6px rgba(220, 38, 38, .32); }
+.st .q { font-weight: 700; }
+.soldtag { border: 0; background: var(--soft); color: var(--mute); font-weight: 600; font-size: 12px; padding: 2px 10px; }
+.pst button { border: 1px solid var(--line); background: var(--soft); width: 34px; height: 34px; }
+
+/* Pastdagi panel */
+.bar { left: 12px; right: 12px; bottom: calc(12px + env(safe-area-inset-bottom, 0px)); background: var(--ink); color: var(--bg); border: 0; border-radius: 20px; padding: 10px 10px 10px 18px; box-shadow: var(--shadow-lg); transform: translateY(calc(100% + 40px)); }
+.bar.show { transform: none; }
+.bar div { font-weight: 600; font-size: 17px; }
+.bar button { background: var(--red); color: #fff; border: 0; border-radius: 14px; font-weight: 600; font-size: 16px; padding: 13px 18px; box-shadow: 0 2px 8px rgba(220, 38, 38, .35); }
+
+/* Oynalar, xabarlar */
+dialog { border: 0; border-radius: 22px; box-shadow: var(--shadow-lg); padding: 22px 20px; }
+dialog::backdrop { background: rgba(14, 16, 19, .55); backdrop-filter: blur(3px); }
+dialog h3 { font-weight: 700; letter-spacing: -.02em; }
+.bbox { border: 1px dashed color-mix(in srgb, var(--red) 45%, var(--line)); background: color-mix(in srgb, var(--red) 4%, var(--card)); border-radius: 14px; }
+.bbox .bopt.on { outline: 2px solid var(--red); }
+.closed { border: 1px solid color-mix(in srgb, var(--red) 40%, var(--line)); background: color-mix(in srgb, var(--red) 8%, var(--card)); border-radius: 14px; font-weight: 600; }
+.hint { border: 1px solid #fcd34d; background: #fffbeb; color: #92400e; border-radius: 14px; font-weight: 500; }
+@media (prefers-color-scheme: dark) { .hint { background: #2a1f0a; color: #fcd34d; border-color: #5a4310; } }
+#toast { border-radius: 12px; font-weight: 500; box-shadow: var(--shadow-lg); }
+.muted2 { font-weight: 500; }
+    </style>
   </head>
   <body>
     <main>
