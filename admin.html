@@ -2360,10 +2360,10 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
       // ---- Karta to'lovi: mijoz yuborgan chek va tasdiqlash tugmalari ----
       function payBlock(o) {
         if (o.pay !== "card" || !(o.receipt_n || o.pending_total != null)) return "";
-        const st = o.receipt_status, waiting = o.pending_total != null;
+        const st = o.receipt_status;
         const exp = o.pending_total != null ? ` · kutilgan summa <b>${fmt(o.pending_total)}</b>` : "";
         const head = !o.receipt_n
-          ? `<span class="tag s-new">⏳ Chek yuborilmagan</span>${exp}`
+          ? `<span class="tag s-new">⏳ Mijoz hali chek yubormagan</span>${exp}`
           : st === "ok" ? `<span class="tag s-done">✅ To'lov tasdiqlandi</span>`
           : st === "less" ? `<span class="tag s-cooking">⚠️ Kam to'langan: mijozdan yangi chek kutilmoqda</span>${exp}`
           : st === "bad" ? `<span class="tag s-cancelled">❌ Noto'g'ri chek: mijozdan yangi chek kutilmoqda</span>${exp}`
@@ -2371,7 +2371,7 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
         const img = o.receipt_id
           ? `<a class="rcpt" href="/api/receipt/${o.receipt_id}/file" target="_blank" rel="noopener"><img src="/api/receipt/${o.receipt_id}/file" alt="Chek" loading="lazy" onerror="this.parentNode.textContent='📎 Chek faylini ochish'" /></a>`
           : "";
-        const btns = waiting || st === "new"
+        const btns = st === "new" // tugmalar faqat mijoz chek yuborgandan keyin chiqadi
           ? `<div class="act"><button class="ok" data-rdec="${o.uid}:ok">✅ Tasdiqlash</button><button data-rdec="${o.uid}:less">⚠️ Kam to'langan</button><button data-rdec="${o.uid}:bad">❌ Noto'g'ri chek</button></div>`
           : "";
         return `<div class="paybox"><div class="pb-h">💳 ${head}</div>${o.pay_note ? `<div class="muted">💬 ${esc(o.pay_note)}</div>` : ""}${img}${btns}</div>`;

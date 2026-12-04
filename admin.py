@@ -384,8 +384,9 @@ def make_app(db, bot, password, kb_for):
             "GROUP BY u.id ORDER BY orders DESC, spent DESC"))
 
     async def receipt_file(request):
-        """Mijoz yuborgan chek faylini Telegramdan olib admin panelga beradi."""
-        guard(request)
+        """Mijoz yuborgan chek faylini Telegramdan olib admin panelga beradi.
+        Faqat o'qish (GET): kirish (login) tekshiruvi umumiy `auth` orqali bajariladi, X-Admin sarlavhasi shart emas
+        (rasm <img> va yangi oynada oddiy havola bilan ochiladi)."""
         r = db.execute("SELECT file_id, mime FROM receipts WHERE id=?", (int(request.match_info["id"]),)).fetchone()
         if not r:
             raise web.HTTPNotFound()
