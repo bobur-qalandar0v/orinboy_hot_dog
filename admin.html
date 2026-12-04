@@ -55,6 +55,11 @@
       .cc-money > div { display: flex; justify-content: space-between; gap: 8px; }
       .cc-reg { font-size: 12px; }
       .cc .act { margin-top: auto; }
+      .paybox { margin: 10px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft, rgba(0,0,0,.04)); display: flex; flex-direction: column; gap: 10px; }
+      .pb-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
+      .rcpt { align-self: flex-start; display: block; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); color: inherit; font-weight: 600; padding: 0; }
+      .rcpt img { display: block; max-width: 220px; max-height: 260px; width: auto; height: auto; }
+      .act button.ok { background: var(--red); color: #fff; border-color: transparent; }
       .chead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
       .chead h3 { margin: 0; }
       .chead button { font: inherit; font-weight: 700; font-size: 14px; padding: 8px 12px; border-radius: 10px; border: 2px solid var(--line, #3a1c0d); background: transparent; color: inherit; cursor: pointer; }
@@ -1562,7 +1567,7 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
           `<div class="chips">${F.map(([k, l, fn]) => `<button data-af="${k}" class="${allF === k ? "on" : ""}">${l} (${base.filter(fn).length})</button>`).join("")}</div>` +
           (L.map(
             (r, i) =>
-              `<div class="card order"><div class="oh"><b>${i + 1}. ${esc(r.label)}</b><span class="tag ${r.cls}">${esc(r.status)}</span><span class="tag">${r.sub}</span><span class="tag ${r.printed ? "" : "s-cooking"}">${r.printed ? "🖨 Chiqarilgan" : "Chek chiqarilmagan"}</span><span class="muted">${esc(String(r.created).slice(5, 16))} · ${ago(r.created)}</span><b style="margin-left:auto">${fmt(r.total)}</b></div>${r.who.map((w) => `<div class="muted">${esc(w)}</div>`).join("")}<ul class="oi">${r.items.map((it) => `<li>${esc(it.name)} × ${it.qty} <span class="muted">— ${fmt(it.price * it.qty)}</span></li>`).join("")}</ul><div class="act"><button data-ap="${r.key}">🖨 Chek</button></div></div>`,
+              `<div class="card order"><div class="oh"><b>${i + 1}. ${esc(r.label)}</b><span class="tag ${r.cls}">${esc(r.status)}</span><span class="tag">${r.sub}</span><span class="tag ${r.printed ? "" : "s-cooking"}">${r.printed ? "🖨 Chiqarilgan" : "Chek chiqarilmagan"}</span><span class="muted">${esc(String(r.created).slice(5, 16))} · ${ago(r.created)}</span><b style="margin-left:auto">${fmt(r.total)}</b></div>${r.who.map((w) => `<div class="muted">${esc(w)}</div>`).join("")}<ul class="oi">${r.items.map((it) => `<li>${esc(it.name)} × ${it.qty} <span class="muted">— ${fmt(it.price * it.qty)}</span></li>`).join("")}</ul>${r.src === "bot" ? payBlock(r.raw) : ""}<div class="act"><button data-ap="${r.key}">🖨 Chek</button></div></div>`,
           ).join("") || `<p class="muted">${allQ ? "Hech narsa topilmadi." : "Buyurtma yo'q."}</p>`);
         if (hadFocus) {
           const q = $("#aq");
@@ -1658,7 +1663,7 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
               o,
             ) => `<div class="card order"><div class="oh"><b>#${o.id}</b><span class="tag s-${o.status}">${ST[o.status]}</span><span class="tag">${o.pay === "card" ? "💳 Karta" : "💵 Naqd"}</span>${o.pay === "card" && o.delivery_cash ? `<span class="tag s-cooking">💵 Yetkazish dastavchikka naqd</span>` : ""}<span class="tag ${o.printed ? "" : "s-cooking"}">${o.printed ? "🖨 Chiqarilgan" : "Chek chiqarilmagan"}</span>${o.rating ? `<span class="tag">⭐ ${o.rating}</span>` : ""}<span class="muted">${ago(o.created)}</span><b style="margin-left:auto">${fmt(o.total)}</b></div>
    <div><b>${esc(o.name || "Noma'lum")}</b> · ${esc(o.phone || "")}${o.address && o.address !== o.zone ? `<br><span class="muted">📍 ${esc(o.address)}</span>` : ""}${o.zone ? `<br><span class="muted">${o.pickup ? "🏃" : "🛵"} ${esc(o.zone)}${o.delivery ? " · " + fmt(o.delivery) : ""}</span>` : ""}${o.courier ? `<br><span class="muted">🚗 Dastavchik: <b>${esc(o.courier)}</b> · ${esc(o.courier_phone)} · ${esc(o.car)}</span>` : ""}${o.comment ? `<br><span class="muted">💬 ${esc(o.comment)}</span>` : ""}</div>
-   ${o.pay === "card" && o.delivery_cash ? `<div class="muted">💵 Kartaga: <b>${fmt(o.total - (o.delivery || 0))}</b> · yetkazish ${fmt(o.delivery || 0)} dastavchikka naqd</div>` : ""}${o.pay_note ? `<div class="muted">💬 Mijoz izohi: ${esc(o.pay_note)}</div>` : ""}<ul class="oi">${o.items.map((i) => `<li>${esc(i.name)} × ${i.qty} <span class="muted">— ${fmt(i.price * i.qty)}</span></li>`).join("")}</ul>
+   ${o.pay === "card" && o.delivery_cash ? `<div class="muted">💵 Kartaga: <b>${fmt(o.total - (o.delivery || 0))}</b> · yetkazish ${fmt(o.delivery || 0)} dastavchikka naqd</div>` : ""}${o.pay_note ? `<div class="muted">💬 Mijoz izohi: ${esc(o.pay_note)}</div>` : ""}<ul class="oi">${o.items.map((i) => `<li>${esc(i.name)} × ${i.qty} <span class="muted">— ${fmt(i.price * i.qty)}</span></li>`).join("")}</ul>${payBlock(o)}
    <div class="act"><button data-oprint="${o.id}">🖨 Chek</button>${nextOf(o).map((s) => `<button data-id="${o.id}" data-s="${s}">${btnLabel(o, s)}</button>`).join("") || '<span class="muted">Yakunlangan</span>'}</div></div>`,
           ).join("") || '<p class="muted">Buyurtma yo\'q.</p>');
       }
@@ -2352,6 +2357,40 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
         if (pts.length && !cfit) { cfit = true; CMAP.fitBounds(pts, { maxZoom: 15, padding: [30, 30] }); }
       }
       const dirUrl = (c, o) => `https://www.google.com/maps/dir/?api=1${c.lat != null ? `&origin=${c.lat},${c.lng}` : ""}&destination=${encodeURIComponent([o.address, o.zone].filter(Boolean).join(", ") + ", Toshkent")}`;
+      // ---- Karta to'lovi: mijoz yuborgan chek va tasdiqlash tugmalari ----
+      function payBlock(o) {
+        if (o.pay !== "card" || !(o.receipt_n || o.pending_total != null)) return "";
+        const st = o.receipt_status, waiting = o.pending_total != null;
+        const exp = o.pending_total != null ? ` · kutilgan summa <b>${fmt(o.pending_total)}</b>` : "";
+        const head = !o.receipt_n
+          ? `<span class="tag s-new">⏳ Chek yuborilmagan</span>${exp}`
+          : st === "ok" ? `<span class="tag s-done">✅ To'lov tasdiqlandi</span>`
+          : st === "less" ? `<span class="tag s-cooking">⚠️ Kam to'langan: mijozdan yangi chek kutilmoqda</span>${exp}`
+          : st === "bad" ? `<span class="tag s-cancelled">❌ Noto'g'ri chek: mijozdan yangi chek kutilmoqda</span>${exp}`
+          : `<span class="tag s-new">🧾 Chek yuborildi: tekshiring</span>${exp}`;
+        const img = o.receipt_id
+          ? `<a class="rcpt" href="/api/receipt/${o.receipt_id}/file" target="_blank" rel="noopener"><img src="/api/receipt/${o.receipt_id}/file" alt="Chek" loading="lazy" onerror="this.parentNode.textContent='📎 Chek faylini ochish'" /></a>`
+          : "";
+        const btns = waiting || st === "new"
+          ? `<div class="act"><button class="ok" data-rdec="${o.uid}:ok">✅ Tasdiqlash</button><button data-rdec="${o.uid}:less">⚠️ Kam to'langan</button><button data-rdec="${o.uid}:bad">❌ Noto'g'ri chek</button></div>`
+          : "";
+        return `<div class="paybox"><div class="pb-h">💳 ${head}</div>${o.pay_note ? `<div class="muted">💬 ${esc(o.pay_note)}</div>` : ""}${img}${btns}</div>`;
+      }
+      document.addEventListener("click", async (e) => {
+        const b = e.target.closest("[data-rdec]");
+        if (!b) return;
+        const [uid, action] = b.dataset.rdec.split(":");
+        if (action !== "ok" && !confirm(action === "less" ? "Mijozga «kam to'langan» deb xabar yuborilsinmi?" : "Mijozga «chek noto'g'ri» deb xabar yuborilsinmi?")) return;
+        if (action === "ok" && !confirm("To'lovni tasdiqlaysizmi? Mijozga xabar yuboriladi.")) return;
+        b.disabled = true;
+        try {
+          const r = await post("/api/receipt/decide", "POST", { uid: +uid, action });
+          toast(r.message || "Bajarildi");
+        } catch (err) {
+          toast("Bajarilmadi: mijozga xabar yuborib bo'lmadi yoki xato");
+        }
+        load();
+      });
       const ordPay = (o) => (o.pay === "card" ? (o.delivery_cash ? "💳 Karta + 💵 yetkazish naqd" : "💳 Karta") : "💵 Naqd");
       function trackOrder(c, o) {
         const live = o.status !== "done" && o.status !== "completed";
