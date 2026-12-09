@@ -17,6 +17,7 @@
     />
     <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
     <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" defer></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js" defer></script>
     <style>
       .asearch { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; flex-wrap: wrap; }
       .asearch input { flex: 1; min-width: 220px; font: inherit; font-size: 16px; padding: 12px 14px; border-radius: 12px; border: 2px solid var(--ink); background: var(--card); color: inherit; outline: none; }
@@ -1055,6 +1056,13 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
 .carpin .cn { border: 1px solid var(--line); box-shadow: var(--shadow-lg); font-weight: 600; background: #fff; color: #111827; border-radius: 8px; }
 #cmapwrap { border: 1px solid var(--line); }
 #cmapwrap > div { border: 0 !important; border-radius: 0 !important; }
+#qr input { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+#qr input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 4px var(--ring); }
+#qr button:not(.btn) { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 10px; padding: 8px 14px; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+#qr button:not(.btn):hover { background: var(--line); }
+#qr a { text-decoration: none; }
+#qr .qrbox canvas, #qr .qrbox img { border-radius: 8px; }
+#qr .qrbox { background: #fff; border-radius: 12px; padding: 10px; }
     </style>
   </head>
   <body>
@@ -1085,6 +1093,7 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
             <i>🚗</i><span>Dastavchiklar</span
             ><span class="badge" id="cb" hidden>0</span>
           </button>
+          <button data-t="qr"><i>🔳</i><span>QR kodlar</span></button>
           <button data-t="shop"><i>⏰</i><span>Ish vaqti</span></button>
         </nav>
         <div class="sidefoot">
@@ -1137,6 +1146,7 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
           <section id="zones" hidden></section>
           <section id="zal" hidden></section>
           <section id="couriers" hidden></section>
+          <section id="qr" hidden></section>
           <section id="shop" hidden></section>
         </main>
       </div>
@@ -1729,9 +1739,85 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
           if (document.activeElement.id !== "zq") zonesTab();
         } else if (tab === "zal") zalTab();
         else if (tab === "couriers") couriersTab();
+        else if (tab === "qr") qrTab();
         else if (tab === "shop") {
           if (!$("#shop").contains(document.activeElement)) shopTab();
         } else if (document.activeElement.id !== "qs") users();
+      }
+      // ===== Stollar uchun QR kodlar: mijoz skanerlasa menyu (/m) ochiladi =====
+      let QRSIG = "";
+      function qrBase() {
+        try { return localStorage.getItem("qrbase") || location.origin; } catch (e) { return location.origin; }
+      }
+      function qrLink(t) {
+        const b = qrBase().replace(/\/+$/, "") + "/m";
+        return t ? `${b}?t=${encodeURIComponent(t.number)}&z=${encodeURIComponent(t.zal || "")}` : b;
+      }
+      function qrTab() {
+        const el = $("#qr");
+        const sig = qrBase() + "|" + T.map((t) => t.zal + ":" + t.number).join(",");
+        if (sig === QRSIG && el.children.length) return;
+        if (el.contains(document.activeElement) && document.activeElement.id === "qrbase") return;
+        QRSIG = sig;
+        const items = [{ title: "Umumiy menyu", sub: "Stolsiz (kirish eshigi, vizitka)", link: qrLink(null), file: "menyu" }].concat(
+          T.map((t) => ({ title: `Stol ${t.number}`, sub: t.zal || "", link: qrLink(t), file: `stol-${t.number}` })),
+        );
+        el.innerHTML = `<div class="card" style="padding:16px;margin-bottom:14px">
+          <b>Mijoz QR kodni skanerlasa menyu ochiladi</b>
+          <p class="muted" style="margin:6px 0 12px">Har bir stol uchun alohida QR bor (stol raqami menyu tepasida ko'rinadi). Chop etib stolga yopishtiring yoki laminatsiya qiling.</p>
+          <label class="muted" for="qrbase">Sayt manzili (QR shu manzilga olib boradi)</label>
+          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+            <input id="qrbase" value="${esc(qrBase())}" style="flex:1;min-width:220px">
+            <button id="qrsave">Saqlash</button>
+            <button id="qrprint" class="btn" style="padding:10px 16px">🖨️ Hammasini chop etish</button>
+          </div>
+        </div>
+        <div id="qrgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:12px">
+          ${items.map((x, i) => `<div class="card" style="padding:14px;text-align:center">
+            <div class="qrbox" data-i="${i}" style="display:flex;justify-content:center;min-height:164px"></div>
+            <b style="display:block;margin-top:8px">${esc(x.title)}</b>
+            <small class="muted">${esc(x.sub)}</small>
+            <div style="display:flex;gap:6px;justify-content:center;margin-top:10px">
+              <a href="${esc(x.link)}" target="_blank" rel="noopener"><button type="button">Ochish</button></a>
+              <button data-qdl="${i}">⬇ PNG</button>
+            </div></div>`).join("")}
+        </div>`;
+        const mk = () => {
+          if (!window.QRCode) return setTimeout(mk, 300);
+          el.querySelectorAll(".qrbox").forEach((b) => {
+            b.innerHTML = "";
+            new QRCode(b, { text: items[+b.dataset.i].link, width: 164, height: 164, correctLevel: QRCode.CorrectLevel.M });
+          });
+        };
+        mk();
+        const dataUrl = (i, size) => {
+          const tmp = document.createElement("div");
+          new QRCode(tmp, { text: items[i].link, width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
+          return tmp.querySelector("canvas").toDataURL("image/png");
+        };
+        $("#qrsave").onclick = () => {
+          try { localStorage.setItem("qrbase", $("#qrbase").value.trim().replace(/\/+$/, "") || location.origin); } catch (e) {}
+          QRSIG = ""; qrTab(); toast("Saqlandi");
+        };
+        el.querySelectorAll("[data-qdl]").forEach((b) => (b.onclick = () => {
+          const i = +b.dataset.qdl, a = document.createElement("a");
+          a.href = dataUrl(i, 800); a.download = `${items[i].file}.png`; a.click();
+        }));
+        $("#qrprint").onclick = () => {
+          const w = window.open("", "_blank");
+          if (!w) return toast("Oyna bloklandi: brauzerda ruxsat bering");
+          const cards = items.slice(1).concat(items.slice(0, 1)).map((x) => {
+            const i = items.indexOf(x);
+            return `<div class="c"><div class="h">O'rinboy Hotdog</div><img src="${dataUrl(i, 600)}"><div class="n">${esc(x.title)}</div><div class="s">${esc(x.sub || "Menyuni ko'rish uchun skanerlang")}</div><div class="s">📱 Kamera bilan skanerlang</div></div>`;
+          }).join("");
+          w.document.write(`<!doctype html><meta charset="utf-8"><title>QR kodlar</title><style>
+            body{font-family:Inter,system-ui,sans-serif;margin:0;padding:12px}
+            .g{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
+            .c{border:2px dashed #999;border-radius:16px;padding:18px;text-align:center;break-inside:avoid;page-break-inside:avoid}
+            .h{font-weight:700;font-size:20px}.c img{width:78%;margin:10px auto;display:block}.n{font-size:34px;font-weight:800}.s{color:#555;font-size:14px;margin-top:4px}
+            @media print{body{padding:0}}</style><div class="g">${cards}</div><script>onload=()=>setTimeout(()=>print(),400)<\/script>`);
+          w.document.close();
+        };
       }
       // Har bir bo'lim o'z manzilida: /dashboard, /all-orders, ...
       const SLUG = {
@@ -1744,6 +1830,7 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
         zal: "hall",
         couriers: "couriers",
         shop: "hours",
+        qr: "qr-kodlar",
       };
       const tabFromPath = () => {
         const sl = location.pathname.replace(/^\/+|\/+$/g, "");
