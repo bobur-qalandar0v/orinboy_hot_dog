@@ -71,8 +71,24 @@ function render(){
   $("list").innerHTML=cats.map((c,i)=>`<h2 id="c${i}">${esc(c)}</h2>`+items.filter(m=>m.cat===c).map(m=>
     `<div class="item${m.sold?" sold":""}">${m.img?`<img loading="lazy" alt="" src="/img/${esc(m.id)}?v=${esc(m.img)}">`:""}<div class="t"><b>${esc(m.name)}</b>${m.desc?`<small>${esc(m.desc)}</small>`:""}<div class="p">${m.sold?'<span class="tag">Tugadi</span>':fmt(m.price)}</div></div></div>`).join("")).join("")||'<p class="empty">Hech narsa topilmadi</p>';
   $("chips").innerHTML=cats.map((c,i)=>`<button data-i="${i}">${esc(c)}</button>`).join("");
+  act=-1;spy();
 }
-$("chips").onclick=e=>{const b=e.target.closest("button");if(!b)return;const h=$("c"+b.dataset.i);if(h)h.scrollIntoView({behavior:"smooth",block:"start"});[...$("chips").children].forEach(x=>x.classList.toggle("on",x===b))};
+// Pastga aylantirganda tepadagi bo'lim tugmasi o'zi faol bo'ladi
+let act=-1;
+function setAct(a){
+  if(a===act)return;act=a;
+  const ch=$("chips");[...ch.children].forEach((x,i)=>x.classList.toggle("on",i===a));
+  const b=ch.children[a];
+  if(b)ch.scrollTo({left:Math.max(0,ch.scrollLeft+b.getBoundingClientRect().left-ch.getBoundingClientRect().left-16),behavior:"smooth"});
+}
+function spy(){
+  const hs=[...document.querySelectorAll("#list h2")];if(!hs.length)return;
+  let a=0;hs.forEach((h,i)=>{if(h.getBoundingClientRect().top<=130)a=i});
+  if(innerHeight+scrollY>=document.documentElement.scrollHeight-4)a=hs.length-1;
+  setAct(a);
+}
+addEventListener("scroll",spy,{passive:true});
+$("chips").onclick=e=>{const b=e.target.closest("button");if(!b)return;const h=$("c"+b.dataset.i);if(h)h.scrollIntoView({behavior:"smooth",block:"start"})};
 $("q").oninput=render;
 async function load(){
   try{const r=await fetch("/api/menu",{cache:"no-store"});const m=await r.json();if(r.ok&&Array.isArray(m)){MENU=m;render()}}
