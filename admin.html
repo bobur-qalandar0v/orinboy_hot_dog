@@ -59,7 +59,7 @@
       .paybox { margin: 10px 0 4px; padding: 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--soft, rgba(0,0,0,.04)); display: flex; flex-direction: column; gap: 10px; }
       .pb-h { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 14px; }
       .rcpt { align-self: flex-start; display: block; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: var(--card); color: inherit; font-weight: 600; padding: 0; }
-      .rcpt img { display: block; max-width: 220px; max-height: 260px; width: auto; height: auto; }
+      .rcpt img { display: block; width: 56px; height: 72px; object-fit: cover; }
       .act button.ok { background: var(--red); color: #fff; border-color: transparent; }
       .chead { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; margin-bottom: 4px; }
       .chead h3 { margin: 0; }
@@ -1073,6 +1073,17 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
 #qrmodal .qrmb { display: flex; gap: 8px; justify-content: center; margin-top: 16px; flex-wrap: wrap; }
 #qrmodal button { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 10px; padding: 9px 16px; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
 #qrmodal .qrx { position: absolute; top: 10px; right: 10px; width: 34px; height: 34px; padding: 0; border-radius: 50%; }
+.rcpt { display: inline-flex !important; align-items: center; gap: 10px; padding: 0 12px 0 0 !important; cursor: zoom-in; font: inherit; font-size: 14px; color: var(--ink); text-align: left; }
+.rcpt:hover { border-color: var(--red); }
+.rcpt img { border-radius: 0; }
+#imgbox { position: fixed; inset: 0; z-index: 1000; background: rgba(10, 12, 16, .7); backdrop-filter: blur(4px); display: flex; align-items: center; justify-content: center; padding: 16px; }
+#imgbox .ib { position: relative; background: var(--card); color: var(--ink); border-radius: 18px; padding: 16px; box-shadow: var(--shadow-lg); max-width: min(560px, 100%); max-height: 100%; display: flex; flex-direction: column; gap: 12px; }
+#imgbox .ibimg { overflow: auto; border-radius: 12px; text-align: center; }
+#imgbox .ibimg img { max-width: 100%; max-height: calc(100vh - 150px); display: inline-block; border-radius: 12px; }
+#imgbox .ibb { display: flex; gap: 8px; justify-content: center; }
+#imgbox button { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 10px; padding: 9px 16px; font: inherit; font-weight: 600; font-size: 14px; cursor: pointer; }
+#imgbox .ibx { position: absolute; top: 8px; right: 8px; z-index: 2; width: 34px; height: 34px; padding: 0; border-radius: 50%; background: var(--card); }
+#imgbox a { text-decoration: none; }
     </style>
   </head>
   <body>
@@ -2492,13 +2503,27 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
           : st === "bad" ? `<span class="tag s-cancelled">❌ Noto'g'ri chek: mijozdan yangi chek kutilmoqda</span>${exp}`
           : `<span class="tag s-new">🧾 Chek yuborildi: tekshiring</span>${exp}`;
         const img = o.receipt_id
-          ? `<a class="rcpt" href="/api/receipt/${o.receipt_id}/file" target="_blank" rel="noopener"><img src="/api/receipt/${o.receipt_id}/file" alt="Chek" loading="lazy" onerror="this.parentNode.textContent='📎 Chek faylini ochish'" /></a>`
+          ? `<button type="button" class="rcpt" data-rimg="${o.receipt_id}" title="Kattalashtirish"><img src="/api/receipt/${o.receipt_id}/file" alt="Chek" loading="lazy" onerror="this.remove()" /><span>🔍 Chekni ko'rish</span></button>`
           : "";
         const btns = st === "new" // tugmalar faqat mijoz chek yuborgandan keyin chiqadi
           ? `<div class="act"><button class="ok" data-rdec="${o.uid}:ok">✅ Tasdiqlash</button><button data-rdec="${o.uid}:less">⚠️ Kam to'langan</button><button data-rdec="${o.uid}:bad">❌ Noto'g'ri chek</button></div>`
           : "";
         return `<div class="paybox"><div class="pb-h">💳 ${head}</div>${o.pay_note ? `<div class="muted">💬 ${esc(o.pay_note)}</div>` : ""}${img}${btns}</div>`;
       }
+      // Chek rasmi: kichik ko'rinadi, bosilganda sahifada kattalashib ochiladi (yangi oyna ochilmaydi)
+      document.addEventListener("click", (e) => {
+        const b = e.target.closest("[data-rimg]");
+        if (!b) return;
+        const url = `/api/receipt/${b.dataset.rimg}/file`;
+        const m = document.createElement("div");
+        m.id = "imgbox";
+        m.innerHTML = `<div class="ib" role="dialog" aria-modal="true"><button class="ibx" aria-label="Yopish">✕</button><div class="ibimg"><img src="${url}" alt="Chek" onerror="this.parentNode.innerHTML='<p>Rasmni ko\\'rsatib bo\\'lmadi (fayl rasm emas bo\\'lishi mumkin).</p>'"></div><div class="ibb"><a href="${url}" download="chek-${b.dataset.rimg}"><button type="button">⬇ Yuklab olish</button></a><button type="button" data-close>Yopish</button></div></div>`;
+        const close = () => { m.remove(); document.removeEventListener("keydown", onKey); };
+        const onKey = (ev) => { if (ev.key === "Escape") close(); };
+        m.onclick = (ev) => { if (ev.target === m || ev.target.closest(".ibx,[data-close]")) close(); };
+        document.addEventListener("keydown", onKey);
+        document.body.appendChild(m);
+      });
       document.addEventListener("click", async (e) => {
         const b = e.target.closest("[data-rdec]");
         if (!b) return;
