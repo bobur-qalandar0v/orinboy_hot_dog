@@ -1790,14 +1790,14 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
         const big = Math.min(360, innerWidth - 90);
         new QRCode(m.querySelector(".qrbig"), { text: x.link, width: big, height: big, correctLevel: QRCode.CorrectLevel.M });
       }
-      function qrTab() {
+      function qrTab(force) {
         const el = $("#qr");
         const zals = [...new Set(T.map((t) => t.zal || "Zal"))].sort((a, b) => a.localeCompare(b, "uz", { numeric: true }));
         const opts = zals.concat(["__all"]);
         if (!opts.includes(QZ)) QZ = zals[0] || "__all";
         const sig = qrBase() + "|" + QZ + "|" + T.map((t) => t.zal + ":" + t.number).join(",");
         if (sig === QRSIG && el.children.length) return;
-        if (el.contains(document.activeElement) && ["qrbase", "qrzal"].includes(document.activeElement.id)) return;
+        if (!force && el.contains(document.activeElement) && ["qrbase", "qrzal"].includes(document.activeElement.id)) return;
         QRSIG = sig;
         const label = (z) => (z === "__all" ? "Umumiy menyu (stolsiz)" : z);
         const items = QZ === "__all"
@@ -1831,10 +1831,10 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
           });
         };
         mk();
-        $("#qrzal").onchange = (e) => { QZ = e.target.value; QRSIG = ""; qrTab(); };
+        $("#qrzal").onchange = (e) => { QZ = e.target.value; QRSIG = ""; qrTab(true); };
         $("#qrsave").onclick = () => {
           try { localStorage.setItem("qrbase", $("#qrbase").value.trim().replace(/\/+$/, "") || location.origin); } catch (e) {}
-          QRSIG = ""; qrTab(); toast("Saqlandi");
+          QRSIG = ""; qrTab(true); toast("Saqlandi");
         };
         el.querySelectorAll(".qrbox").forEach((b) => (b.onclick = () => qrOpen(items[+b.dataset.i])));
         el.querySelectorAll("[data-qdl]").forEach((b) => (b.onclick = () => {
