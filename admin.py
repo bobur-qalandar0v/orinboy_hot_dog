@@ -25,6 +25,7 @@ from aiohttp import web
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 HTML_PATH = os.path.join(BASE, "admin.html")
+MENU_PATH = os.path.join(BASE, "menu.html")  # stoldagi QR kod ochadigan ochiq menyu
 
 STATUS_MSG = {
     "cooking": "👨‍🍳 buyurtmangiz tayyorlanmoqda.",
@@ -143,7 +144,7 @@ def bonus_item(db, name, subtotal):
 
 
 # Admin panel bo'limlari: har biri o'z manzilida ochiladi (sahifa bitta, bo'limni brauzer o'zi tanlaydi)
-ADMIN_PAGES = ("dashboard", "all-orders", "bot-orders", "customers", "menu", "zones", "hall", "couriers", "hours")
+ADMIN_PAGES = ("dashboard", "all-orders", "bot-orders", "customers", "menu", "zones", "hall", "couriers", "hours", "qr-kodlar")
 
 
 bread_lines = zal.bread_lines
@@ -290,7 +291,7 @@ def make_app(db, bot, password, kb_for):
 
     @web.middleware
     async def auth(request, handler):
-        if (request.method == "GET" and request.path in ("/api/menu", "/api/zones", "/api/status")) or request.path in ("/waiter", "/courier") \
+        if (request.method == "GET" and request.path in ("/api/menu", "/api/zones", "/api/status")) or request.path in ("/waiter", "/courier", "/m") \
                 or request.path.startswith(("/api/w/", "/api/c/", "/img/")) \
                 or request.path in ("/", "/api/admin/login", "/api/admin/logout", "/api/admin/session") \
                 or (request.method == "GET" and request.path.strip("/") in ADMIN_PAGES):
@@ -331,6 +332,9 @@ def make_app(db, bot, password, kb_for):
 
     async def index(request):
         return web.FileResponse(HTML_PATH)
+
+    async def public_menu(request):
+        return web.FileResponse(MENU_PATH, headers={"Cache-Control": "no-cache"})
 
     async def admin_session(request):
         """Kirilganmi? Har doim 200 qaytaradi: kirmagan paytda brauzer konsolida 401 xatolari to'planmasin."""
@@ -693,6 +697,7 @@ def make_app(db, bot, password, kb_for):
     app = web.Application(middlewares=[auth], client_max_size=2 * 1024 * 1024)
     app.add_routes([
         web.get("/", index),
+        web.get("/m", public_menu),
         web.get("/api/admin/session", admin_session),
         *[web.get("/" + pg, index) for pg in ADMIN_PAGES],
         web.post("/api/admin/login", admin_login),
