@@ -1765,104 +1765,92 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
           if (!$("#shop").contains(document.activeElement)) shopTab();
         } else if (document.activeElement.id !== "qs") users();
       }
-      // ===== Stollar uchun QR kodlar: mijoz skanerlasa menyu (/m) ochiladi =====
-      let QRSIG = "", QZ = "";
+      // ===== Menyu QR kodi: mijoz skanerlasa menyu (/m) ochiladi (hamma stollar uchun bitta) =====
+      let QRSIG = "";
       function qrBase() {
         try { return localStorage.getItem("qrbase") || location.origin; } catch (e) { return location.origin; }
       }
-      function qrLink(t) {
-        const b = qrBase().replace(/\/+$/, "") + "/m";
-        return t ? `${b}?t=${encodeURIComponent(t.number)}&z=${encodeURIComponent(t.zal || "")}` : b;
-      }
+      function qrLink() { return qrBase().replace(/\/+$/, "") + "/m"; }
       function qrPng(link, size) {
         const tmp = document.createElement("div");
         new QRCode(tmp, { text: link, width: size, height: size, correctLevel: QRCode.CorrectLevel.M });
         return tmp.querySelector("canvas").toDataURL("image/png");
       }
       // QR ustiga bosilganda sahifadan chiqmasdan kattalashib ochiladi
-      function qrOpen(x) {
+      function qrOpen(link) {
         if (!window.QRCode) return toast("QR kutubxonasi yuklanmoqda, qayta urinib ko'ring");
         const m = document.createElement("div");
         m.id = "qrmodal";
         m.innerHTML = `<div class="qrm" role="dialog" aria-modal="true">
           <button class="qrx" aria-label="Yopish">✕</button>
           <div class="qrbig"></div>
-          <b>${esc(x.title)}</b><small>${esc(x.sub || "")}</small>
+          <b>Menyu</b><small>Skanerlang va menyuni ko'ring</small>
           <div class="qrmb"><button data-dl>⬇ PNG yuklab olish</button><button data-close>Yopish</button></div></div>`;
         const close = () => { m.remove(); document.removeEventListener("keydown", onKey); };
         const onKey = (e) => { if (e.key === "Escape") close(); };
         m.onclick = (e) => { if (e.target === m || e.target.closest(".qrx,[data-close]")) close(); };
         m.querySelector("[data-dl]").onclick = () => {
           const a = document.createElement("a");
-          a.href = qrPng(x.link, 800); a.download = `${x.file}.png`; a.click();
+          a.href = qrPng(link, 800); a.download = "menyu-qr.png"; a.click();
         };
         document.addEventListener("keydown", onKey);
         document.body.appendChild(m);
         const big = Math.min(360, innerWidth - 90);
-        new QRCode(m.querySelector(".qrbig"), { text: x.link, width: big, height: big, correctLevel: QRCode.CorrectLevel.M });
+        new QRCode(m.querySelector(".qrbig"), { text: link, width: big, height: big, correctLevel: QRCode.CorrectLevel.M });
       }
       function qrTab(force) {
         const el = $("#qr");
-        const zals = [...new Set(T.map((t) => t.zal || "Zal"))].sort((a, b) => a.localeCompare(b, "uz", { numeric: true }));
-        const opts = zals.concat(["__all"]);
-        if (!opts.includes(QZ)) QZ = zals[0] || "__all";
-        const sig = qrBase() + "|" + QZ + "|" + T.map((t) => t.zal + ":" + t.number).join(",");
-        if (sig === QRSIG && el.children.length) return;
-        if (!force && el.contains(document.activeElement) && ["qrbase", "qrzal"].includes(document.activeElement.id)) return;
-        QRSIG = sig;
-        const label = (z) => (z === "__all" ? "Umumiy menyu (stolsiz)" : z);
-        const items = QZ === "__all"
-          ? [{ title: "Umumiy menyu", sub: "Stolsiz (kirish eshigi, vizitka)", link: qrLink(null), file: "menyu" }]
-          : T.filter((t) => (t.zal || "Zal") === QZ).map((t) => ({ title: `Stol ${t.number}`, sub: t.zal || "", link: qrLink(t), file: `${(t.zal || "zal").replace(/\s+/g, "-")}-stol-${t.number}` }));
-        el.innerHTML = `<div class="card" style="padding:16px;margin-bottom:14px">
-          <b>Mijoz QR kodni skanerlasa menyu ochiladi</b>
-          <p class="muted" style="margin:6px 0 12px">Zalni tanlang, shu zalning stollari uchun QR kodlar chiqadi. QR ustiga bossangiz, kattalashib ochiladi.</p>
-          <label class="muted" for="qrzal">Zal</label>
-          <select id="qrzal" style="margin:6px 0 12px;width:100%">${opts.map((z) => `<option value="${esc(z)}"${z === QZ ? " selected" : ""}>${esc(label(z))}</option>`).join("")}</select>
-          <label class="muted" for="qrbase">Sayt manzili (QR shu manzilga olib boradi)</label>
-          <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
-            <input id="qrbase" value="${esc(qrBase())}" style="flex:1;min-width:220px">
-            <button id="qrsave">Saqlash</button>
+        const link = qrLink();
+        if (!force && link === QRSIG && el.children.length) return;
+        if (!force && el.contains(document.activeElement) && document.activeElement.id === "qrbase") return;
+        QRSIG = link;
+        el.innerHTML = `<div class="card" style="padding:18px;max-width:520px;margin:0 auto;text-align:center">
+          <b style="font-size:18px">Menyu QR kodi</b>
+          <p class="muted" style="margin:6px 0 14px">Mijoz kamera bilan skanerlasa menyu ochiladi (faqat ko'rish uchun, buyurtmani ofitsant oladi). Hamma stollar uchun bitta QR yetadi. QR ustiga bossangiz, kattalashadi.</p>
+          <div class="qrbox" title="Kattalashtirish" style="display:inline-flex;min-height:200px;cursor:zoom-in"></div>
+          <div class="muted" style="margin:8px 0 14px;word-break:break-all;font-size:13px">${esc(link)}</div>
+          <div style="display:flex;gap:8px;justify-content:center;flex-wrap:wrap">
+            <button id="qrdl">⬇ PNG yuklab olish</button>
           </div>
-          <button id="qrprint" class="btn" style="padding:10px 16px;margin-top:12px;width:100%">🖨️ ${esc(label(QZ))} QR'larini chop etish</button>
-        </div>
-        ${items.length ? "" : '<p class="muted">Bu zalda stol yo\'q.</p>'}
-        <div id="qrgrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:12px">
-          ${items.map((x, i) => `<div class="card" style="padding:14px;text-align:center">
-            <div class="qrbox" data-i="${i}" title="Kattalashtirish" style="display:flex;justify-content:center;min-height:164px;cursor:zoom-in"></div>
-            <b style="display:block;margin-top:8px">${esc(x.title)}</b>
-            <small class="muted">${esc(x.sub)}</small>
-            <div style="margin-top:10px"><button data-qdl="${i}">⬇ PNG</button></div></div>`).join("")}
+          <button id="qrprint" class="btn" style="padding:12px 16px;margin-top:12px;width:100%">🖨️ Chop etish (varaqda 6 ta)</button>
+          <div style="text-align:left;margin-top:18px">
+            <label class="muted" for="qrbase">Sayt manzili (QR shu manzilga olib boradi)</label>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:6px">
+              <input id="qrbase" value="${esc(qrBase())}" style="flex:1;min-width:220px">
+              <button id="qrsave">Saqlash</button>
+            </div>
+          </div>
         </div>`;
+        const box = el.querySelector(".qrbox");
         const mk = () => {
           if (!window.QRCode) return setTimeout(mk, 300);
-          el.querySelectorAll(".qrbox").forEach((b) => {
-            b.innerHTML = "";
-            new QRCode(b, { text: items[+b.dataset.i].link, width: 164, height: 164, correctLevel: QRCode.CorrectLevel.M });
-          });
+          box.innerHTML = "";
+          new QRCode(box, { text: link, width: 200, height: 200, correctLevel: QRCode.CorrectLevel.M });
         };
         mk();
-        $("#qrzal").onchange = (e) => { QZ = e.target.value; QRSIG = ""; qrTab(true); };
+        box.onclick = () => qrOpen(link);
+        $("#qrdl").onclick = () => {
+          if (!window.QRCode) return toast("QR kutubxonasi yuklanmoqda");
+          const a = document.createElement("a");
+          a.href = qrPng(link, 800); a.download = "menyu-qr.png"; a.click();
+        };
         $("#qrsave").onclick = () => {
           try { localStorage.setItem("qrbase", $("#qrbase").value.trim().replace(/\/+$/, "") || location.origin); } catch (e) {}
-          QRSIG = ""; qrTab(true); toast("Saqlandi");
+          qrTab(true); toast("Saqlandi");
         };
-        el.querySelectorAll(".qrbox").forEach((b) => (b.onclick = () => qrOpen(items[+b.dataset.i])));
-        el.querySelectorAll("[data-qdl]").forEach((b) => (b.onclick = () => {
-          const i = +b.dataset.qdl, a = document.createElement("a");
-          a.href = qrPng(items[i].link, 800); a.download = `${items[i].file}.png`; a.click();
-        }));
         $("#qrprint").onclick = () => {
-          if (!items.length) return toast("Bu zalda stol yo'q");
+          if (!window.QRCode) return toast("QR kutubxonasi yuklanmoqda");
           const w = window.open("", "_blank");
           if (!w) return toast("Oyna bloklandi: brauzerda ruxsat bering");
-          const cards = items.map((x) => `<div class="c"><div class="h">O'rinboy Hotdog</div><img src="${qrPng(x.link, 600)}"><div class="n">${esc(x.title)}</div><div class="s">${esc(x.sub || "Menyuni ko'rish uchun skanerlang")}</div><div class="s">📱 Kamera bilan skanerlang</div></div>`).join("");
-          w.document.write(`<!doctype html><meta charset="utf-8"><title>QR kodlar</title><style>
-            body{font-family:Inter,system-ui,sans-serif;margin:0;padding:12px}
-            .g{display:grid;grid-template-columns:repeat(2,1fr);gap:14px}
-            .c{border:2px dashed #999;border-radius:16px;padding:18px;text-align:center;break-inside:avoid;page-break-inside:avoid}
-            .h{font-weight:700;font-size:20px}.c img{width:78%;margin:10px auto;display:block}.n{font-size:34px;font-weight:800}.s{color:#555;font-size:14px;margin-top:4px}
-            @media print{body{padding:0}}</style><div class="g">${cards}</div><script>onload=()=>setTimeout(()=>print(),400)<\/script>`);
+          const img = qrPng(link, 600);
+          const card = `<div class="c"><div class="h">O'rinboy Hotdog</div><img src="${img}"><div class="n">Menyu</div><div class="s">📱 Kamera bilan skanerlang</div></div>`;
+          w.document.write(`<!doctype html><meta charset="utf-8"><title>Menyu QR</title><style>
+            @page{size:A4;margin:10mm}
+            body{font-family:Inter,system-ui,sans-serif;margin:0}
+            .g{display:grid;grid-template-columns:repeat(2,1fr);gap:8mm}
+            .c{border:2px dashed #999;border-radius:14px;padding:14px;text-align:center;break-inside:avoid;page-break-inside:avoid}
+            .h{font-weight:700;font-size:18px}.c img{width:72%;margin:8px auto;display:block}.n{font-size:30px;font-weight:800}.s{color:#555;font-size:14px;margin-top:2px}</style>
+            <div class="g">${card.repeat(6)}</div><script>onload=()=>setTimeout(()=>print(),400)<\/script>`);
           w.document.close();
         };
       }
