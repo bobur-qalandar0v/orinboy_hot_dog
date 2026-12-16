@@ -1520,6 +1520,14 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
         allF = "all",
         allRowsCache = [],
         allVisible = new Set();
+      // Karta/naqd taqsimoti haqida qo'shimcha qator (qisman to'lov va yetkazish naqd holatlari)
+      function splitLine(o) {
+        if (o.pay !== "card") return [];
+        const where = o.pickup ? "kassada" : "dastavchikka";
+        if (o.card_amount) return [`➗ 💳 Kartaga: ${fmt(o.card_amount)} · 💵 naqd (${where}): ${fmt(o.total - o.card_amount)}`];
+        if (o.delivery_cash) return [`💳 Kartaga: ${fmt(o.total - (o.delivery || 0))} · 💵 yetkazish ${fmt(o.delivery || 0)} dastavchikka naqd`];
+        return [];
+      }
       function allOrders() {
         const rowsAll = [
           ...O.map((o) => ({
@@ -1535,8 +1543,8 @@ dialog::backdrop { background: rgba(15, 17, 22, .5); backdrop-filter: blur(2px);
             skip: o.status === "cancelled",
             status: ST[o.status] || o.status,
             cls: "s-" + o.status,
-            who: [`${o.name || "Noma'lum"}${o.phone ? " · " + o.phone : ""}${o.zone ? " · 🛵 " + o.zone : ""}`],
-            sub: o.pay === "card" ? "💳 Karta" : "💵 Naqd",
+            who: [`${o.name || "Noma'lum"}${o.phone ? " · " + o.phone : ""}${o.zone ? " · 🛵 " + o.zone : ""}`].concat(splitLine(o)),
+            sub: o.pay === "card" ? (o.card_amount ? "➗ Qisman to'lov" : "💳 Karta") : "💵 Naqd",
           })),
           ...ZO.map((o) => {
             const tk = o.kind === "takeaway";
