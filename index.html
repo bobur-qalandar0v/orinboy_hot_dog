@@ -80,8 +80,23 @@
           <button type="button" data-p="card" role="radio" aria-checked="false">
             💳 Kartaga o'tkazma
           </button>
+          <button type="button" class="paysplit" data-p="split" role="radio" aria-checked="false">
+            ➗ Qisman: bir qismi karta, bir qismi naqd
+          </button>
         </div>
         <p class="payhint" id="payhint"></p>
+        <div class="split" id="split" hidden>
+          <b class="sptitle">Qisman to'lov qanday ishlaydi?</b>
+          <ol class="sphow">
+            <li>Kartaga qancha o'tkazmoqchi ekaningizni <b>pastga yozing</b>.</li>
+            <li><b>Qolgan summani</b> dastavchikka naqd berasiz (olib ketsangiz, kassada).</li>
+            <li>Buyurtmadan keyin bot karta raqamini yuboradi. <b>Faqat siz yozgan summani</b> o'tkazib, chekni botga yuborasiz.</li>
+          </ol>
+          <label for="splitamt">Kartaga qancha o'tkazasiz? (so'm)</label>
+          <input id="splitamt" inputmode="numeric" autocomplete="off" placeholder="Masalan: 60 000" />
+          <div class="spq" id="spq"></div>
+          <div class="spcalc" id="spcalc" aria-live="polite"></div>
+        </div>
         <p class="err" id="err" role="alert"></p>
         <button class="cta" id="send" style="width: 100%; margin-top: 6px">
           Buyurtmani yuborish

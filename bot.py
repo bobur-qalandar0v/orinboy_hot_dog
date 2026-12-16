@@ -480,6 +480,7 @@ dp = Dispatcher()
 
 db = sqlite3.connect(os.environ.get("DB_PATH") or os.path.join(os.path.dirname(os.path.abspath(__file__)), "users.db"))
 db.execute("CREATE TABLE IF NOT EXISTS users(id INTEGER PRIMARY KEY, name TEXT, phone TEXT, address TEXT)")
+SPLIT_MIN = 1000  # qisman to'lovda karta va naqd qismlarining eng kam summasi
 db.execute("CREATE TABLE IF NOT EXISTS pending(uid INTEGER PRIMARY KEY, total INTEGER)")
 db.execute("CREATE TABLE IF NOT EXISTS orders(id INTEGER PRIMARY KEY AUTOINCREMENT, uid INTEGER, created TEXT, "
            "items TEXT, total INTEGER, pay TEXT, address TEXT, comment TEXT, status TEXT DEFAULT 'new')")
@@ -487,6 +488,7 @@ for _sql in ("ALTER TABLE orders ADD COLUMN rating INTEGER", "ALTER TABLE orders
              "ALTER TABLE orders ADD COLUMN zone_id TEXT", "ALTER TABLE orders ADD COLUMN delivery INTEGER DEFAULT 0", "ALTER TABLE orders ADD COLUMN ahead INTEGER",
              "ALTER TABLE orders ADD COLUMN printed INTEGER DEFAULT 0", "ALTER TABLE orders ADD COLUMN done_at TEXT",
              "ALTER TABLE orders ADD COLUMN delivery_cash INTEGER DEFAULT 0", "ALTER TABLE orders ADD COLUMN pay_note TEXT",
+             "ALTER TABLE orders ADD COLUMN card_amount INTEGER DEFAULT 0",
              "ALTER TABLE users ADD COLUMN zone TEXT", "ALTER TABLE users ADD COLUMN registered TEXT"):
     try:
         db.execute(_sql)
@@ -730,8 +732,23 @@ async def on_order(message: Message):
     address = ("Olib ketadi (o'zi keladi)" if zone["pickup"]
                else (order.get("address") or user["address"] or zone["name"]).strip())
     comment = str(order.get("comment", ""))[:200]
-    by_card = order.get("pay") == "card"
+    # To'lov: naqd | karta (hammasi kartada) | split (qisman: mijoz tanlagan summa kartada, qolgani naqd)
+    is_split = order.get("pay") == "split"
+    by_card = order.get("pay") in ("card", "split")
     pay = "card" if by_card else "cash"
+    card_amount = 0
+    if is_split:
+        try:
+            card_amount = int(order.get("card_amount") or 0)
+        except (TypeError, ValueError):
+            card_amount = 0
+        if card_amount < SPLIT_MIN or total - card_amount < SPLIT_MIN:
+            await message.answer(f"Qisman to'lovda karta qismi {fmt(SPLIT_MIN)} dan kam bo'lmasin va jami summadan "
+                                 f"({fmt(total)}) kamida {fmt(SPLIT_MIN)} kam bo'lsin. Menyuni qayta ochib, summani to'g'rilang.",
+                                 reply_markup=kb_for(uid))
+            return
+    cash_part = total - card_amount if is_split else 0
+    pay_amount = card_amount if is_split else total   # kartaga o'tkaziladigan (chek kutiladigan) summa
     items_json = json.dumps(items, ensure_ascii=False)
     edit_id = int(order.get("edit") or 0)
 
@@ -756,20 +773,20 @@ async def on_order(message: Message):
                                  reply_markup=kb_for(uid))
             return
         db.execute("UPDATE orders SET items=?, total=?, pay=?, address=?, comment=?, zone=?, zone_id=?, delivery=?, "
-                   "delivery_cash=0 WHERE id=?",
-                   (items_json, total, pay, address, comment, zone["name"], zone["id"], delivery, edit_id))
+                   "delivery_cash=0, card_amount=? WHERE id=?",
+                   (items_json, total, pay, address, comment, zone["name"], zone["id"], delivery, card_amount, edit_id))
         admin.patir_change(db, -need_new)
         oid, title = edit_id, "✏️ Buyurtma o'zgartirildi"
     else:
         cur = db.execute(
-            "INSERT INTO orders(uid, created, items, total, pay, address, comment, zone, zone_id, delivery) "
-            "VALUES (?,?,?,?,?,?,?,?,?,?)",
+            "INSERT INTO orders(uid, created, items, total, pay, address, comment, zone, zone_id, delivery, card_amount) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?)",
             (uid, admin.tashkent_now().strftime("%Y-%m-%d %H:%M:%S"), items_json, total, pay, address, comment,
-             zone["name"], zone["id"], delivery))
+             zone["name"], zone["id"], delivery, card_amount))
         admin.patir_change(db, -need)
         oid, title = cur.lastrowid, "🆕 Yangi buyurtma"
     if by_card:
-        db.execute("INSERT OR REPLACE INTO pending VALUES (?,?)", (uid, total))
+        db.execute("INSERT OR REPLACE INTO pending VALUES (?,?)", (uid, pay_amount))
     else:
         db.execute("DELETE FROM pending WHERE uid=?", (uid,))
     db.execute("UPDATE users SET zone=? WHERE id=?", (zone["id"], uid))
@@ -778,7 +795,9 @@ async def on_order(message: Message):
     db.commit()
 
     lines = "\n".join(f"• {i['name']} × {i['qty']} = {fmt(i['price'] * i['qty'])}" for i in items)
-    pay_text = "💳 Kartaga o'tkazma (chek kutilmoqda)" if by_card else "💵 Naqd"
+    where_cash = "kassada" if zone["pickup"] else "dastavchikka"
+    pay_text = (f"➗ Qisman: 💳 karta {fmt(card_amount)} (chek kutilmoqda) + 💵 naqd {fmt(cash_part)} ({where_cash})" if is_split
+                else "💳 Kartaga o'tkazma (chek kutilmoqda)" if by_card else "💵 Naqd")
     fee_label = "Olib ketish" if zone["pickup"] else "Yetkazib berish"
     fee_line = "Olib ketadi (yetkazish yo'q)" if zone["pickup"] else f"Yetkazib berish ({zone['name']}): {fmt(delivery)}"
     if zone["pickup"]:
@@ -800,18 +819,23 @@ async def on_order(message: Message):
                   else f"Sizdan oldin {ahead} ta buyurtma bor, siz {ahead + 1}-chisiz.")
     if by_card and CARD_NUMBER:
         await message.answer(
-            f"{done}\n{queue_text}\n\n{html.escape(mine)}\nMahsulotlar: {fmt(subtotal)}\n{fee_label}: {fmt(delivery)}\nTo'lov summasi: <b>{fmt(total)}</b>\n"
-            f"Karta raqami (bosib nusxalang):\n<code>{html.escape(CARD_NUMBER)}</code>\n"
+            f"{done}\n{queue_text}\n\n{html.escape(mine)}\nMahsulotlar: {fmt(subtotal)}\n{fee_label}: {fmt(delivery)}\nJami: {fmt(total)}\n\n"
+            + (f"➗ <b>Qisman to'lov</b>\n💳 Kartaga o'tkazing: <b>{fmt(card_amount)}</b>\n💵 Qolgan <b>{fmt(cash_part)}</b> ni {where_cash} naqd berasiz.\n"
+               if is_split else f"To'lov summasi: <b>{fmt(total)}</b>\n")
+            + f"Karta raqami (bosib nusxalang):\n<code>{html.escape(CARD_NUMBER)}</code>\n"
             f"Karta egasi: {html.escape(CARD_OWNER)}\n\n"
-            "Pulni o'tkazgach, to'lov chekini (skrinshot) shu chatga yuboring.",
+            + (f"Faqat <b>{fmt(card_amount)}</b> o'tkazib, " if is_split else "Pulni o'tkazgach, ")
+            + "to'lov chekini (skrinshot) shu chatga yuboring.",
             parse_mode="HTML", reply_markup=kb_for(uid))
     elif by_card:
-        await message.answer(f"{done}\n{queue_text}\n\n{mine}\nOperator karta raqamini yuboradi.", reply_markup=kb_for(uid))
+        await message.answer(f"{done}\n{queue_text}\n\n{mine}\n"
+                             + (f"Qisman to'lov: kartaga {fmt(card_amount)}, qolgan {fmt(cash_part)} naqd ({where_cash}).\n" if is_split else "")
+                             + "Operator karta raqamini yuboradi.", reply_markup=kb_for(uid))
     else:
         await message.answer(f"{done}\n{queue_text}\n\n{mine}\nJami: {fmt(total)}{'' if zone['pickup'] else ' (yetkazib berish bilan)'}. Tez orada bog'lanamiz. "
                              "Tayyorlash boshlanmaguncha buyurtmani tahrirlashingiz yoki bekor qilishingiz mumkin.",
                              reply_markup=kb_for(uid))
-    if by_card and delivery > 0 and not zone["pickup"]:
+    if by_card and not is_split and delivery > 0 and not zone["pickup"]:
         # Mijoz faqat taom pulini kartaga o'tkazib, yetkazish pulini dastavchikka naqd bermoqchi bo'lishi mumkin
         await message.answer(
             "🚚 Yetkazib berish pulini ({}) dastavchikka naqd bermoqchimisiz? Unda kartaga faqat mahsulotlar ({}) o'tkaziladi.".format(
@@ -835,8 +859,8 @@ def order_when(created):
 
 
 def order_card(r, full=True):
-    """r: (id, created, items, total, pay, address, status, delivery, delivery_cash)"""
-    oid, created, items, total, pay, address, status, delivery, dcash = r
+    """r: (id, created, items, total, pay, address, status, delivery, delivery_cash, card_amount)"""
+    oid, created, items, total, pay, address, status, delivery, dcash, card_amount = r
     try:
         items = json.loads(items)
     except Exception:
@@ -844,7 +868,12 @@ def order_card(r, full=True):
     head = f"🧾 Buyurtma #{oid} · {order_when(created)}\n{ORDER_STATUS_UZ.get(status, status)}"
     if full:
         body = "\n".join(f"• {i['name']} × {i['qty']} = {fmt(i['price'] * i['qty'])}" for i in items)
-        pay_t = "💵 Naqd" if pay != "card" else ("💳 Karta (yetkazish naqd)" if dcash else "💳 Karta")
+        if pay != "card":
+            pay_t = "💵 Naqd"
+        elif card_amount:
+            pay_t = f"➗ Qisman: 💳 {fmt(card_amount)} + 💵 {fmt(total - card_amount)} naqd"
+        else:
+            pay_t = "💳 Karta (yetkazish naqd)" if dcash else "💳 Karta"
         fee = f"\nYetkazib berish: {fmt(delivery)}" if delivery else ""
         return f"{head}\n{body}{fee}\nJami: {fmt(total)} · {pay_t}"
     short = ", ".join(f"{i['name']} ×{i['qty']}" for i in items)
@@ -858,7 +887,7 @@ async def my_orders(message: Message):
     if not get_user(uid):
         await message.answer("Avval /start bosib ro'yxatdan o'ting.")
         return
-    cols = "id, created, items, total, pay, address, status, COALESCE(delivery, 0), COALESCE(delivery_cash, 0)"
+    cols = "id, created, items, total, pay, address, status, COALESCE(delivery, 0), COALESCE(delivery_cash, 0), COALESCE(card_amount, 0)"
     cur = db.execute(f"SELECT {cols} FROM orders WHERE uid=? AND status IN ('new','cooking','delivering') ORDER BY id DESC",
                      (uid,)).fetchall()
     old = db.execute(f"SELECT {cols} FROM orders WHERE uid=? AND status NOT IN ('new','cooking','delivering') "
@@ -966,7 +995,10 @@ async def on_delivery_cash(cb: CallbackQuery):
     _, oid, flag = cb.data.split(":")
     oid, on = int(oid), flag == "1"
     uid = cb.from_user.id
-    o = db.execute("SELECT uid, status, pay, total, delivery FROM orders WHERE id=?", (oid,)).fetchone()
+    o = db.execute("SELECT uid, status, pay, total, delivery, COALESCE(card_amount, 0) FROM orders WHERE id=?", (oid,)).fetchone()
+    if o and o[5] > 0:
+        await cb.answer("Bu buyurtmada qisman to'lov tanlangan. O'zgartirish uchun buyurtmani tahrirlang.", show_alert=True)
+        return
     if not o or o[0] != uid or o[2] != "card" or o[1] not in ("new", "cooking"):
         await cb.answer("Bu buyurtma uchun o'zgartirib bo'lmaydi.", show_alert=True)
         return

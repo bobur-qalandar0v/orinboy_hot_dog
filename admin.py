@@ -417,7 +417,7 @@ def make_app(db, bot, password, kb_for):
     async def orders(request):
         data = rows(
             "SELECT o.id, o.created, o.items, o.total, o.pay, o.address, o.comment, o.status, o.rating, o.zone, o.delivery, "
-            "o.uid, COALESCE(o.printed, 0) AS printed, COALESCE(o.delivery_cash, 0) AS delivery_cash, o.pay_note, "
+            "o.uid, COALESCE(o.printed, 0) AS printed, COALESCE(o.delivery_cash, 0) AS delivery_cash, COALESCE(o.card_amount, 0) AS card_amount, o.pay_note, "
             "(SELECT COUNT(*) FROM receipts r WHERE r.order_id = o.id) AS receipt_n, "
             "(SELECT r.id FROM receipts r WHERE r.order_id = o.id ORDER BY r.id DESC LIMIT 1) AS receipt_id, "
             "(SELECT r.status FROM receipts r WHERE r.order_id = o.id ORDER BY r.id DESC LIMIT 1) AS receipt_status, "

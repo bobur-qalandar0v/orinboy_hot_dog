@@ -31,6 +31,7 @@ def init_courier(db):
     """)
     for _sql in ("ALTER TABLE orders ADD COLUMN courier_id INTEGER", "ALTER TABLE orders ADD COLUMN done_at TEXT",
                  "ALTER TABLE orders ADD COLUMN delivery_cash INTEGER DEFAULT 0", "ALTER TABLE orders ADD COLUMN pay_note TEXT",
+                 "ALTER TABLE orders ADD COLUMN card_amount INTEGER DEFAULT 0",
                  "ALTER TABLE couriers ADD COLUMN lat REAL", "ALTER TABLE couriers ADD COLUMN lng REAL",
                  "ALTER TABLE couriers ADD COLUMN acc REAL", "ALTER TABLE couriers ADD COLUMN loc_at INTEGER"):
         try:
@@ -119,18 +120,22 @@ def add_routes(app, db, now, change_status, guard):
         db.commit()
         return web.json_response({"token": token, "name": r[1]})
 
-    SELECT = ("SELECT o.id, o.created, o.items, o.total, o.delivery, o.pay, COALESCE(o.delivery_cash, 0) AS delivery_cash, o.pay_note, o.address, o.zone, o.comment, o.status, "
+    SELECT = ("SELECT o.id, o.created, o.items, o.total, o.delivery, o.pay, COALESCE(o.delivery_cash, 0) AS delivery_cash, COALESCE(o.card_amount, 0) AS card_amount, o.pay_note, o.address, o.zone, o.comment, o.status, "
               "o.courier_id, u.name AS customer, u.phone AS phone, c.name AS courier, "
               "TRIM(COALESCE(c.car_model,'') || ' ' || COALESCE(c.car_number,'')) AS car "
               "FROM orders o LEFT JOIN users u ON u.id = o.uid LEFT JOIN couriers c ON c.id = o.courier_id "
               "LEFT JOIN zones z ON z.id = o.zone_id ")
 
-    def pay_split(total, fee, pay, dcash):
+    def pay_split(total, fee, pay, dcash, card_amount=0):
         """(tur, dastavchik naqd olgan summa, naqd olingan yetkazish haqi).
         Naqd buyurtma: hammasi naqd. Karta: pul restoranga tushgan; faqat mijoz yetkazish pulini
-        dastavchikka naqd bergan bo'lsa (delivery_cash), shu summa dastavchikning qo'lida."""
+        dastavchikka naqd bergan bo'lsa (delivery_cash), shu summa dastavchikning qo'lida.
+        Qisman to'lov (card_amount > 0): jami - karta qismi dastavchikda naqd; u avval yetkazish haqini qoplaydi."""
         if pay != "card":
             return "cash", total, fee
+        if card_amount and 0 < card_amount < total:
+            cash = total - card_amount
+            return "card", cash, min(fee, cash)
         if dcash:
             return "card", fee, fee
         return "card", 0, 0
@@ -140,10 +145,10 @@ def add_routes(app, db, now, change_status, guard):
         out = {"count": 0, "total": 0, "fees": 0,
                "cash": {"count": 0, "total": 0, "fees": 0}, "card": {"count": 0, "total": 0, "fees": 0}}
         # To'lov turi bo'yicha: naqd (mijozdan dastavchik oladi) va Click/karta (pul restoranga tushgan, yetkazish haqi keyin hisob-kitob qilinadi)
-        for total, fee, pay, dcash in db.execute(
-                "SELECT total, COALESCE(delivery, 0), pay, COALESCE(delivery_cash, 0) FROM orders "
+        for total, fee, pay, dcash, camt in db.execute(
+                "SELECT total, COALESCE(delivery, 0), pay, COALESCE(delivery_cash, 0), COALESCE(card_amount, 0) FROM orders "
                 "WHERE courier_id=? AND status IN ('done','completed')", (cid,)).fetchall():
-            kind, cash_part, fee_cash = pay_split(total or 0, fee, pay, dcash)
+            kind, cash_part, fee_cash = pay_split(total or 0, fee, pay, dcash, camt)
             b = out[kind]
             b["count"] += 1
             b["total"] += total or 0
@@ -160,11 +165,11 @@ def add_routes(app, db, now, change_status, guard):
         me = courier_from(request)
         rs = db.execute(
             "SELECT o.id, COALESCE(o.done_at, o.created) AS t, COALESCE(o.zone, ''), o.total, COALESCE(o.delivery, 0), "
-            "CASE WHEN o.pay='card' THEN 'card' ELSE 'cash' END, COALESCE(o.delivery_cash, 0) "
+            "CASE WHEN o.pay='card' THEN 'card' ELSE 'cash' END, COALESCE(o.delivery_cash, 0), COALESCE(o.card_amount, 0) "
             "FROM orders o WHERE o.courier_id=? AND o.status IN ('done','completed') "
             "ORDER BY COALESCE(o.done_at, o.created) DESC, o.id DESC LIMIT 3000", (me["id"],)).fetchall()
         days, idx = [], {}
-        for oid, t, zone, total, fee, pay, dcash in rs:
+        for oid, t, zone, total, fee, pay, dcash, camt in rs:
             d = str(t)[:10]
             if d not in idx:
                 idx[d] = {"date": d, "count": 0, "total": 0, "fees": 0, "orders": [],
@@ -174,7 +179,7 @@ def add_routes(app, db, now, change_status, guard):
             x["count"] += 1
             x["total"] += total or 0
             x["fees"] += fee or 0
-            _, cash_part, fee_cash = pay_split(total or 0, fee or 0, pay, dcash)
+            _, cash_part, fee_cash = pay_split(total or 0, fee or 0, pay, dcash, camt)
             b = x[pay]
             b["count"] += 1
             b["total"] += total or 0
@@ -182,7 +187,7 @@ def add_routes(app, db, now, change_status, guard):
             b["cash"] = b.get("cash", 0) + cash_part
             b["fees_card"] = b.get("fees_card", 0) + (fee or 0) - fee_cash
             x["orders"].append({"id": oid, "time": str(t)[11:16], "zone": zone, "total": total or 0, "fee": fee or 0,
-                                "pay": pay, "dcash": dcash})
+                                "pay": pay, "dcash": dcash, "card_amount": camt, "cash": cash_part})
         return web.json_response({"today": now().strftime("%Y-%m-%d"), "days": days})
 
     async def c_orders(request):
@@ -282,7 +287,7 @@ def add_routes(app, db, now, change_status, guard):
                 items = []
             out.append({"id": r["id"], "status": r["status"], "created": r["created"], "address": r["address"],
                         "zone": r["zone"], "customer": r["customer"], "phone": r["phone"], "total": r["total"],
-                        "pay": r["pay"], "delivery_cash": r["delivery_cash"], "delivery": r["delivery"],
+                        "pay": r["pay"], "delivery_cash": r["delivery_cash"], "card_amount": r["card_amount"], "delivery": r["delivery"],
                         "comment": r["comment"], "pay_note": r["pay_note"],
                         "items": ", ".join(f"{i.get('name', '')} ×{i.get('qty', 1)}" for i in items)})
         return out
@@ -296,11 +301,13 @@ def add_routes(app, db, now, change_status, guard):
             "(SELECT COUNT(*) FROM orders o WHERE o.courier_id = c.id AND o.status IN ('done','completed')) "
             "AS delivered, (SELECT COALESCE(SUM(o.total), 0) FROM orders o WHERE o.courier_id = c.id "
             "AND o.status IN ('done','completed')) AS earned, "
-            "(SELECT COALESCE(SUM(o.delivery), 0) FROM orders o WHERE o.courier_id = c.id AND o.pay = 'card' "
-            "AND COALESCE(o.delivery_cash, 0) = 0 "
+            "(SELECT COALESCE(SUM(CASE WHEN COALESCE(o.card_amount, 0) > 0 THEN MAX(COALESCE(o.delivery, 0) - (o.total - o.card_amount), 0) "
+            "WHEN COALESCE(o.delivery_cash, 0) = 0 THEN COALESCE(o.delivery, 0) ELSE 0 END), 0) "
+            "FROM orders o WHERE o.courier_id = c.id AND o.pay = 'card' "
             "AND o.status IN ('done','completed')) AS card_fees, "
-            "(SELECT COALESCE(SUM(CASE WHEN COALESCE(o.pay, '') != 'card' THEN o.total ELSE COALESCE(o.delivery, 0) END), 0) "
-            "FROM orders o WHERE o.courier_id = c.id AND (COALESCE(o.pay, '') != 'card' OR COALESCE(o.delivery_cash, 0) = 1) "
+            "(SELECT COALESCE(SUM(CASE WHEN COALESCE(o.pay, '') != 'card' THEN o.total WHEN COALESCE(o.card_amount, 0) > 0 THEN o.total - o.card_amount "
+            "ELSE COALESCE(o.delivery, 0) END), 0) "
+            "FROM orders o WHERE o.courier_id = c.id AND (COALESCE(o.pay, '') != 'card' OR COALESCE(o.delivery_cash, 0) = 1 OR COALESCE(o.card_amount, 0) > 0) "
             "AND o.status IN ('done','completed')) AS cash_total FROM couriers c ORDER BY c.id DESC")
         for c in data:
             c["orders"] = courier_orders(c["id"])

@@ -46,6 +46,7 @@ const RM = matchMedia("(prefers-reduced-motion:reduce)").matches, G = (window.gs
 const W = window.Telegram && Telegram.WebApp, tg = (W && W.platform && W.platform !== "unknown") ? W : null;
 if (tg) { tg.ready(); tg.expand(); }
 const cart = {}, tot = { v: 0 };
+let pay = "cash", splitAmt = 0;   // to'lov turi va qisman to'lovda kartaga o'tkaziladigan summa
 const total = () => MENU.reduce((s, m) => s + (cart[m.id] || 0) * m.price, 0), count = () => Object.values(cart).reduce((a, b) => a + b, 0);
 
 $("hello").textContent = NAME ? `Salom, ${NAME}!` : "Xush kelibsiz!";
@@ -115,6 +116,7 @@ function renderSummary() {
         + (z ? `<div class="row"><span>${z.pickup ? "Olib ketish" : "Yetkazib berish"}</span><b>${z.pickup ? "bepul" : fmt(fee)}</b></div>` : "")
         + `<div class="row" style="font-size:20px"><b>Jami</b><b>${fmt(t)}</b></div>`;
     $("topl").textContent = z ? "Umumiy summa" : "Umumiy summa (yetkazishsiz)";
+    renderSplit();
     if (G) G.to(ts, { v: t, duration: .45, ease: "power2.out", onUpdate: () => $("topv").textContent = fmt(Math.round(ts.v)) });
     else $("topv").textContent = fmt(t);
 }
@@ -171,8 +173,9 @@ $("send").onclick = () => {
     if (!zn) { const t = $("zq").value.trim(); $("err").textContent = t ? `Bunday hudud yo'q: «${t}». Ro'yxatdan tanlang.` : "Yetkazib berish hududini tanlang."; if (G) G.fromTo("#zq", { x: -8 }, { x: 0, duration: .5, ease: "elastic.out(1,.3)" }); return; }
     const address = "";  // manzilni bot ro'yxatdan o'tishdagi ma'lumotdan oladi
     $("err").textContent = "";
+    if (pay === "split") { const se = splitCheck(); if (se) { $("err").textContent = se; $("splitamt").focus(); return; } }
     const order = {
-        address, zone, comment: $("note").value.trim(), pay, edit: EDIT, total: total(), bonus: bonusSel,
+        address, zone, comment: $("note").value.trim(), pay, card_amount: pay === "split" ? splitAmt : 0, edit: EDIT, total: total(), bonus: bonusSel,
         items: MENU.filter(m => cart[m.id]).map(m => ({ id: m.id, name: m.name + (/Standart|Katta/.test(m.desc) ? " (" + m.desc.toLowerCase() + ")" : ""), qty: cart[m.id], price: m.price, patir: hasBread(m) ? pq(m.id) : 0 }))
     };
     if (tg && tg.sendData) {
@@ -186,16 +189,48 @@ $("send").onclick = () => {
 };
 
 // To'lov turi
-let pay = "cash";
-const hints = { cash: "Kuryerga naqd pul to'laysiz.", card: "Buyurtmadan keyin bot karta raqamini yuboradi. Pulni o'tkazib, chekni botga yuboring." };
+const hints = { cash: "Kuryerga naqd pul to'laysiz.", card: "Buyurtmadan keyin bot karta raqamini yuboradi. Pulni o'tkazib, chekni botga yuboring.", split: "Bir qismini kartaga o'tkazasiz, qolganini dastavchikka naqd berasiz." };
 $("payhint").textContent = hints.cash;
 $("pay").addEventListener("click", e => {
     const b = e.target.closest("button"); if (!b) return;
     pay = b.dataset.p;
     [...$("pay").children].forEach(x => { const on = x === b; x.classList.toggle("on", on); x.setAttribute("aria-checked", on); });
     $("payhint").textContent = hints[pay];
+    $("split").hidden = pay !== "split"; $("err").textContent = "";
+    renderSplit();
     if (G) G.fromTo(b, { scale: .92 }, { scale: 1, duration: .4, ease: "back.out(3)" });
 });
+
+// Qisman to'lov: mijoz kartaga o'tkazadigan summani o'zi tanlaydi, qolgani dastavchikka naqd
+const SPLIT_MIN = 1000;
+const grand = () => { const z = ZONES.find(x => x.id === zone); return total() + (z ? z.fee : 0); };
+const sp = n => String(n).replace(/\B(?=(\d{3})+$)/g, " ");
+function splitCheck() {
+    const g = grand();
+    if (!g) return "Avval savatga taom qo'shing.";
+    if (!splitAmt) return "Kartaga o'tkazadigan summani yozing.";
+    if (splitAmt < SPLIT_MIN) return `Karta qismi kamida ${fmt(SPLIT_MIN)} bo'lsin.`;
+    if (splitAmt > g - SPLIT_MIN) return `Karta qismi ${fmt(g - SPLIT_MIN)} dan oshmasin. Hammasini kartadan to'lamoqchi bo'lsangiz, «💳 Kartaga o'tkazma» ni tanlang.`;
+    return "";
+}
+function renderSplit() {
+    if (pay !== "split") return;
+    const g = grand(), z = ZONES.find(x => x.id === zone), fee = z ? z.fee : 0, pick = !!(z && z.pickup);
+    const q = [["Yarmi", Math.round(g / 2 / 1000) * 1000]];
+    if (fee > 0) q.push(["Faqat taomlar (" + fmt(g - fee) + ")", g - fee]);
+    $("spq").innerHTML = g ? q.filter(x => x[1] >= SPLIT_MIN && x[1] <= g - SPLIT_MIN).map(x => `<button type="button" data-a="${x[1]}">${x[0]}</button>`).join("") : "";
+    const err = splitAmt ? splitCheck() : "";
+    if (!g) { $("spcalc").innerHTML = `<p class="spnote">Avval menyudan taom tanlang.</p>`; return; }
+    if (!splitAmt) { $("spcalc").innerHTML = `<div class="r"><span>Jami to'lov</span><b>${fmt(g)}</b></div><p class="spnote">Kartaga o'tkazadigan summani yozing, qolgan qismi avtomatik hisoblanadi.</p>`; return; }
+    const cash = g - splitAmt;
+    $("spcalc").innerHTML = `<div class="r"><span>Jami to'lov</span><b>${fmt(g)}</b></div>`
+        + (err ? `<p class="spbad">⚠️ ${err}</p>`
+            : `<div class="r card"><span>💳 Kartaga o'tkazasiz</span><b>${fmt(splitAmt)}</b></div><div class="r cash"><span>💵 Naqd ${pick ? "(kassada, olib ketganda)" : "(dastavchikka, yetib kelganda)"}</span><b>${fmt(cash)}</b></div>`);
+}
+$("splitamt").addEventListener("input", e => { splitAmt = Number(e.target.value.replace(/\D/g, "").slice(0, 9)) || 0; e.target.value = splitAmt ? String(splitAmt) : ""; renderSplit(); });
+$("splitamt").addEventListener("blur", e => { if (splitAmt) e.target.value = sp(splitAmt); });
+$("splitamt").addEventListener("focus", e => { if (splitAmt) e.target.value = String(splitAmt); });
+$("spq").addEventListener("click", e => { const b = e.target.closest("button[data-a]"); if (!b) return; splitAmt = Number(b.dataset.a); $("splitamt").value = sp(splitAmt); $("err").textContent = ""; renderSplit(); });
 
 // Bo'lim tugmalari
 const chipBtns = [...document.querySelectorAll("#chips button")];
@@ -239,7 +274,7 @@ function draftSave() {
     if (EDIT || draftOff) return;                                   // tahrirlashda mavjud buyurtma ishlatiladi
     try {
         if (!count()) return draftClear();
-        localStorage.setItem(DRAFT, JSON.stringify({ t: Date.now(), cart, zone, pay, note: $("note").value, bonus: bonusSel, patir }));
+        localStorage.setItem(DRAFT, JSON.stringify({ t: Date.now(), cart, zone, pay, split: splitAmt, note: $("note").value, bonus: bonusSel, patir }));
     } catch (e) { }
 }
 if (!EDIT) {
@@ -247,7 +282,8 @@ if (!EDIT) {
     if (d && Date.now() - d.t < 24 * 3600 * 1000) {
         for (const id in d.cart || {}) { const n = +d.cart[id]; if (n > 0 && n <= 50 && MENU.some(m => m.id === id && !m.sold)) { cart[id] = n; upd(id); } }
         if (d.zone && ZONES.some(x => x.id === d.zone)) { zone = d.zone; renderZones(); }
-        if (d.pay === "card" || d.pay === "cash") { const pb = $("pay").querySelector(`[data-p="${d.pay}"]`); if (pb) pb.click(); }
+        if (+d.split > 0) { splitAmt = +d.split; $("splitamt").value = sp(splitAmt); }
+        if (d.pay === "card" || d.pay === "cash" || d.pay === "split") { const pb = $("pay").querySelector(`[data-p="${d.pay}"]`); if (pb) pb.click(); }
         if (d.note) $("note").value = String(d.note).slice(0, 200);
         if (d.bonus) bonusSel = String(d.bonus);
         for (const id in d.patir || {}) { const n = +d.patir[id]; if (n > 0 && cart[id]) patir[id] = Math.min(n, cart[id]); }
@@ -268,7 +304,7 @@ const TOUR = [
     { i: "🥖", t: "2. Patirga yoki bulochkada", d: "Savatga o'tganingizda xotdogni <b>patirga</b> solib berishni tanlashingiz mumkin. Nechtasi patirga bo'lsa, shuncha belgilang, qolgani oddiy bulochkada bo'ladi." },
     { i: "🎁", t: "3. Bonus sovg'a", d: "Buyurtma summasi belgilangan miqdorga yetsa, <b>bepul sovg'a</b> tanlash chiqadi. Savat sahifasida bittasini tanlang." },
     { i: "🚚", t: "4. Yetkazish yoki olib ketish", d: "Hududingizni tanlang, manzilni yozing. Xohlasangiz o'zingiz kelib olib ketishingiz ham mumkin." },
-    { i: "💳", t: "5. To'lov", d: "<b>Naqd</b>: dastavchikka berasiz. <b>Karta</b>: bot kartani yuboradi, chekni rasmini botga tashlaysiz. Yetkazish pulini dastavchikka naqd bermoqchi bo'lsangiz, botdagi tugmani bosing." },
+    { i: "💳", t: "5. To'lov", d: "<b>Naqd</b>: dastavchikka berasiz. <b>Karta</b>: bot kartani yuboradi, chekni rasmini botga tashlaysiz. <b>Qisman</b>: kartaga qancha o'tkazishni o'zingiz yozasiz, qolganini dastavchikka naqd berasiz." },
     { i: "✅", t: "Tayyor!", d: "Buyurtma yuborilgach, bot holatini xabar qilib turadi. Savatni o'zgartirish ham mumkin. Yoqimli ishtaha!" },
 ];
 (() => {
