@@ -635,3 +635,27 @@ input:focus, textarea:focus, select:focus { outline: none; border-color: var(--r
 .topsum b { white-space: nowrap; }
 .topsum span { line-height: 1.3; }
 .tour .row { border: 0; padding: 0; }
+
+/* Qisman to'lov */
+.pay { grid-template-columns: 1fr 1fr; }
+.pay .paysplit { grid-column: 1 / -1; }
+.split { margin-top: 12px; background: var(--card); border: 1px solid var(--line); border-radius: 16px; padding: 16px; box-shadow: var(--shadow); }
+.split[hidden] { display: none; }
+.split .sptitle { display: block; font-size: 16px; margin-bottom: 8px; }
+.split .sphow { margin: 0 0 12px; padding-left: 20px; color: var(--mute); font-size: 14.5px; line-height: 1.5; }
+.split .sphow li { margin-bottom: 4px; }
+.split .sphow b { color: var(--ink); font-weight: 600; }
+.split label { display: block; font-weight: 600; margin: 10px 0 6px; }
+.split input { width: 100%; border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; font: 600 18px "Inter", system-ui, sans-serif; background: var(--card); color: var(--ink); box-shadow: var(--shadow); }
+.split input:focus { outline: none; border-color: var(--red); box-shadow: 0 0 0 4px var(--ring); }
+.spq { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px; }
+.spq button { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 999px; padding: 7px 14px; font: 500 14px "Inter", system-ui, sans-serif; cursor: pointer; }
+.spq button:active { background: var(--line); }
+.spcalc { margin-top: 12px; }
+.spcalc .r { display: flex; justify-content: space-between; gap: 12px; padding: 9px 0; border-top: 1px solid var(--line); }
+.spcalc .r:first-child { border-top: 0; }
+.spcalc .r.card b { color: #2563eb; }
+.spcalc .r.cash b { color: #16a34a; }
+.spcalc .r b { font-weight: 700; white-space: nowrap; }
+.spnote { color: var(--mute); font-size: 14px; margin: 6px 0 0; }
+.spbad { color: var(--red); font-weight: 600; margin: 8px 0 0; font-size: 14.5px; }

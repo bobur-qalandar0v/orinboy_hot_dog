@@ -907,7 +907,7 @@ ul { color: var(--ink); }
   <div class="info">📍 ${o.address && o.address !== o.zone ? esc(o.address) + (o.zone ? ` · <b>${esc(o.zone)}</b>` : "") : `<b>${esc(o.zone || o.address)}</b>`}</div>
   <ul>${o.items.map((i) => `<li>${esc(i.name)} × ${i.qty}</li>`).join("")}</ul>
   ${o.comment ? `<div class="info">💬 ${esc(o.comment)}</div>` : ""}
-  <div class="pay">${cash ? `💵 Naqd: mijozdan <b>${fmt(o.total)}</b> olinadi` : o.delivery_cash ? `💵 Naqd: mijozdan faqat yetkazish haqi <b>${fmt(o.delivery)}</b> olinadi <small>(mahsulotlar kartada to'langan)</small>` : "💳 Karta orqali to'lanadi (admin tasdiqlaydi)"}${o.delivery && !o.delivery_cash ? ` · yetkazib berish ${fmt(o.delivery)} kiradi` : ""}</div>${o.pay_note ? `<div class="pay">💬 Mijoz izohi: ${esc(o.pay_note)}</div>` : ""}
+  <div class="pay">${cash ? `💵 Naqd: mijozdan <b>${fmt(o.total)}</b> olinadi` : o.card_amount ? `💵 Naqd: mijozdan <b>${fmt(o.total - o.card_amount)}</b> olinadi <small>(${fmt(o.card_amount)} kartada to'langan)</small>` : o.delivery_cash ? `💵 Naqd: mijozdan faqat yetkazish haqi <b>${fmt(o.delivery)}</b> olinadi <small>(mahsulotlar kartada to'langan)</small>` : "💳 Karta orqali to'lanadi (admin tasdiqlaydi)"}${o.delivery && !o.delivery_cash ? ` · yetkazib berish ${fmt(o.delivery)} kiradi` : ""}</div>${o.pay_note ? `<div class="pay">💬 Mijoz izohi: ${esc(o.pay_note)}</div>` : ""}
   ${num ? actionFor(o) : ""}</article>`;
       }
       // Yangi: hali hech kim olmagan buyurtmalar. Faol: shu dastavchik olgan (yoki admin tayyorlanmoqda qilib qo'ygan, egasiz) buyurtmalar.
@@ -970,7 +970,7 @@ ul { color: var(--ink); }
                 x.orders
                   .map(
                     (o) =>
-                      `<div class="kv sm"><span>#${o.id} · ${esc(o.time)}${o.zone ? " · " + esc(o.zone) : ""} · ${o.pay === "card" ? (o.dcash ? "💳 Click + 💵 yetkazish naqd" : "💳 Click") : "💵 Naqd"}</span><b>${fmt(o.total)}</b></div>`,
+                      `<div class="kv sm"><span>#${o.id} · ${esc(o.time)}${o.zone ? " · " + esc(o.zone) : ""} · ${o.pay === "card" ? (o.card_amount ? "➗ Click + 💵 naqd " + fmt(o.cash) : o.dcash ? "💳 Click + 💵 yetkazish naqd" : "💳 Click") : "💵 Naqd"}</span><b>${fmt(o.total)}</b></div>`,
                   )
                   .join("") +
                 "</details>",
