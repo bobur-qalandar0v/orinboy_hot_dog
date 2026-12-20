@@ -2,6 +2,12 @@
 <html lang="uz">
   <head>
     <meta charset="utf-8" />
+    <script>
+      try {
+        var t = localStorage.getItem("theme");
+        if (t === "light" || t === "dark") document.documentElement.dataset.theme = t;
+      } catch (e) {}
+    </script>
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
@@ -28,7 +34,7 @@
         padding-bottom: env(safe-area-inset-bottom, 0px);
       }
       @media (prefers-color-scheme: dark) {
-        :root {
+:root:not([data-theme="light"]) {
           --bg: #1f130c;
           --card: #34211a;
           --ink: #fff1d6;
@@ -36,7 +42,16 @@
           --sh: #0d0704;
           --line: #5a3a2b;
         }
-      }
+}
+:root[data-theme="dark"] {
+          --bg: #1f130c;
+          --card: #34211a;
+          --ink: #fff1d6;
+          --mute: #c4a88e;
+          --sh: #0d0704;
+          --line: #5a3a2b;
+        }
+
       * {
         box-sizing: border-box;
       }
@@ -425,12 +440,18 @@
   --shadow-lg: 0 10px 30px rgba(16, 24, 40, .16);
 }
 @media (prefers-color-scheme: dark) {
-  :root {
+:root:not([data-theme="light"]) {
     --bg: #0e1013; --card: #171a20; --ink: #eceef2; --mute: #98a0ad; --line: #262b34; --sh: rgba(0, 0, 0, .5);
     --red: #ef4444; --red-d: #dc2626; --mustard: #ef4444; --green: #22c55e; --blue: #3b82f6; --soft: #1e222a; --ring: rgba(239, 68, 68, .3);
     --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-lg: 0 12px 32px rgba(0, 0, 0, .6);
   }
 }
+:root[data-theme="dark"] {
+    --bg: #0e1013; --card: #171a20; --ink: #eceef2; --mute: #98a0ad; --line: #262b34; --sh: rgba(0, 0, 0, .5);
+    --red: #ef4444; --red-d: #dc2626; --mustard: #ef4444; --green: #22c55e; --blue: #3b82f6; --soft: #1e222a; --ring: rgba(239, 68, 68, .3);
+    --shadow: 0 1px 2px rgba(0, 0, 0, .4); --shadow-lg: 0 12px 32px rgba(0, 0, 0, .6);
+  }
+
 body { font: 400 15.5px/1.45 "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-font-smoothing: antialiased; padding-bottom: 60px; }
 b, strong { font-weight: 600; }
 h1 { font-size: 26px; font-weight: 700; letter-spacing: -.03em; }
@@ -454,7 +475,11 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--ring); outl
 .msg { font-weight: 600; font-size: 14px; }
 .geohint { color: var(--mute); }
 .geobar { background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; border-radius: 12px; font-weight: 500; }
-@media (prefers-color-scheme: dark) { .geobar { background: #2a1214; color: #fca5a5; border-color: #5a1d20; } }
+@media (prefers-color-scheme: dark) {
+:root:not([data-theme="light"]) .geobar { background: #2a1214; color: #fca5a5; border-color: #5a1d20; }
+}
+:root[data-theme="dark"] .geobar { background: #2a1214; color: #fca5a5; border-color: #5a1d20; }
+
 
 /* Yuqori panel */
 .top { background: color-mix(in srgb, var(--card) 90%, transparent); backdrop-filter: saturate(1.4) blur(10px); color: var(--ink); border: 1px solid var(--line); border-radius: 16px; box-shadow: var(--shadow); padding: 10px 12px 10px 16px; }
@@ -478,9 +503,18 @@ input:focus-visible, button:focus-visible { outline: 3px solid var(--ring); outl
 .s-new { background: #fef3c7; color: #92400e; } .s-cooking { background: #ffedd5; color: #9a3412; }
 .s-delivering { background: #dbeafe; color: #1e40af; } .s-done { background: #dcfce7; color: #166534; } .s-completed { background: #ede9fe; color: #5b21b6; }
 @media (prefers-color-scheme: dark) {
-  .s-new { background: #3a2c08; color: #fcd34d; } .s-cooking { background: #3b2312; color: #fdba74; }
-  .s-delivering { background: #14263f; color: #93c5fd; } .s-done { background: #12301f; color: #86efac; } .s-completed { background: #2a2147; color: #c4b5fd; }
+:root:not([data-theme="light"]) .s-new { background: #3a2c08; color: #fcd34d; }
+:root:not([data-theme="light"]) .s-cooking { background: #3b2312; color: #fdba74; }
+:root:not([data-theme="light"]) .s-delivering { background: #14263f; color: #93c5fd; }
+:root:not([data-theme="light"]) .s-done { background: #12301f; color: #86efac; }
+:root:not([data-theme="light"]) .s-completed { background: #2a2147; color: #c4b5fd; }
 }
+:root[data-theme="dark"] .s-new { background: #3a2c08; color: #fcd34d; }
+:root[data-theme="dark"] .s-cooking { background: #3b2312; color: #fdba74; }
+:root[data-theme="dark"] .s-delivering { background: #14263f; color: #93c5fd; }
+:root[data-theme="dark"] .s-done { background: #12301f; color: #86efac; }
+:root[data-theme="dark"] .s-completed { background: #2a2147; color: #c4b5fd; }
+
 .info a { color: var(--blue); font-weight: 600; }
 .pay { border: 1px solid var(--line); border-radius: 12px; background: var(--soft); font-weight: 500; padding: 10px 12px; }
 ul { color: var(--ink); }
@@ -490,11 +524,16 @@ ul { color: var(--ink); }
 .day summary { font-weight: 600; }
 .empty { padding: 40px 0; }
 #toast { border-radius: 12px; font-weight: 500; box-shadow: var(--shadow-lg); }
+.themebtn { border: 1px solid var(--line); background: var(--soft); color: var(--ink); border-radius: 10px; padding: 8px 11px; font-size: 16px; line-height: 1; cursor: pointer; }
+.top .themebtn { border: 0; }
+.themeline { display: flex; justify-content: flex-end; margin-bottom: 4px; }
+.top .topr { display: flex; gap: 6px; align-items: center; }
     </style>
   </head>
   <body>
     <main>
       <section id="auth">
+        <div class="themeline"><button type="button" class="themebtn"></button></div>
         <img
           class="logo"
           alt="O'rinboy Hotdog"
@@ -588,7 +627,7 @@ ul { color: var(--ink); }
               id="csum"
             ></small>
           </div>
-          <button id="logout">Chiqish</button>
+          <span class="topr"><button type="button" class="themebtn"></button><button id="logout">Chiqish</button></span>
         </div>
         <div id="geobar" class="geobar" hidden></div>
         <div class="chips">
@@ -1113,6 +1152,31 @@ ul { color: var(--ink); }
         load();
       }
       start();
+    </script>
+      <script>
+      // Kun/tun rejimi: 🖥 avtomatik (telefon sozlamasi) → ☀️ kunduzgi → 🌙 tungi. Tanlov saqlanadi (admin paneldagi bilan bir xil).
+      (function () {
+        var R = document.documentElement, KEY = "theme";
+        var ICON = { auto: "🖥", light: "☀️", dark: "🌙" }, NEXT = { auto: "light", light: "dark", dark: "auto" };
+        var NAME = { auto: "avtomatik", light: "kunduzgi", dark: "tungi" };
+        function get() { try { return localStorage.getItem(KEY) || "auto"; } catch (e) { return "auto"; } }
+        function apply(t) {
+          if (t === "auto") delete R.dataset.theme; else R.dataset.theme = t;
+          document.querySelectorAll(".themebtn").forEach(function (b) {
+            b.textContent = ICON[t];
+            b.title = "Mavzu: " + NAME[t] + " (almashtirish uchun bosing)";
+            b.setAttribute("aria-label", b.title);
+          });
+        }
+        document.addEventListener("click", function (e) {
+          var b = e.target.closest(".themebtn");
+          if (!b) return;
+          var t = NEXT[get()];
+          try { localStorage.setItem(KEY, t); } catch (err) {}
+          apply(t);
+        });
+        apply(get());
+      })();
     </script>
   </body>
 </html>
